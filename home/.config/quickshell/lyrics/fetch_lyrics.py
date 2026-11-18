@@ -2,7 +2,8 @@
 """Récupère les paroles synchronisées (format LRC) d'un morceau sur LRCLIB.
 
 Usage : fetch_lyrics.py TITRE ARTISTE [ALBUM] [DURÉE_EN_SECONDES]
-Écrit le LRC sur la sortie standard, ou rien si aucune parole synchronisée.
+Écrit le LRC sur la sortie standard. S'il n'existe que des paroles non synchronisées,
+écrit la ligne « #plain » suivie du texte brut. N'écrit rien si rien n'a été trouvé.
 Les résultats sont gardés dans ~/.cache/lyrics-box/.
 """
 import hashlib
@@ -21,6 +22,7 @@ CACHE = os.path.join(
 )
 MISS_TTL = 24 * 3600  # on retente au bout d'un jour quand rien n'a été trouvé
 TIMEOUT = 10
+PLAIN = "#plain\n"  # en-tête des paroles sans horodatage
 
 
 def http_json(path, params):
@@ -42,18 +44,19 @@ def clean_title(title):
     return t.strip() or title
 
 
-def best_match(results, duration):
-    synced = [r for r in results or [] if r.get("syncedLyrics")]
-    if not synced:
+def best_match(results, duration, field="syncedLyrics"):
+    found = [r for r in results or [] if (r.get(field) or "").strip()]
+    if not found:
         return None
     if duration > 0:
-        synced.sort(key=lambda r: abs((r.get("duration") or 0) - duration))
-        if abs((synced[0].get("duration") or 0) - duration) > 8:
+        found.sort(key=lambda r: abs((r.get("duration") or 0) - duration))
+        if abs((found[0].get("duration") or 0) - duration) > 8:
             return None
-    return synced[0]
+    return found[0]
 
 
 def lookup(title, artist, album, duration):
+    plain = ""
     if duration > 0:
         params = {"track_name": title, "artist_name": artist, "duration": round(duration)}
         if album:
@@ -61,11 +64,19 @@ def lookup(title, artist, album, duration):
         hit = http_json("get", params)
         if hit and hit.get("syncedLyrics"):
             return hit["syncedLyrics"]
+        if hit:
+            plain = (hit.get("plainLyrics") or "").strip()
     for t in dict.fromkeys([title, clean_title(title)]):
-        hit = best_match(http_json("search", {"track_name": t, "artist_name": artist}), duration)
+        results = http_json("search", {"track_name": t, "artist_name": artist})
+        hit = best_match(results, duration)
         if hit:
             return hit["syncedLyrics"]
-    return ""
+        if not plain:
+            hit = best_match(results, duration, "plainLyrics")
+            if hit:
+                plain = hit["plainLyrics"].strip()
+    # Faute de mieux : les paroles sans horodatage.
+    return PLAIN + plain + "\n" if plain else ""
 
 
 def main():

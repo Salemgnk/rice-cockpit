@@ -38,6 +38,41 @@ ShellRoot {
     // lines[0] est une ligne d'attente affichée avant la première parole.
     property var lines: []
     property bool synced: false
+    // Paroles sans horodatage : réparties sur la durée du morceau, donc approximatives.
+    property bool plain: false
+    property string rawPlain: ""
+    readonly property bool timed: synced || plain
+    readonly property real trackLength: player && player.length > 0 ? player.length : 0
+    onTrackLengthChanged: {
+        if (rawPlain !== "")
+            buildPlain();
+    }
+
+    // Répartit le texte brut entre plainStart et plainEnd, chaque ligne recevant un temps
+    // proportionnel à sa longueur.
+    function buildPlain() {
+        const rows = rawPlain.split("\n").map(s => s.trim()).filter(s => s !== "");
+        if (rows.length === 0 || trackLength <= 0) {
+            plain = false;
+            lines = title ? [intro()] : [];
+            return;
+        }
+        const start = trackLength * cfg.plainStart;
+        const span = trackLength * Math.max(0.1, cfg.plainEnd - cfg.plainStart);
+        const weights = rows.map(r => r.length + 12);
+        const total = weights.reduce((a, b) => a + b, 0);
+        const out = [];
+        let acc = 0;
+        for (let i = 0; i < rows.length; i++) {
+            out.push({
+                t: start + span * acc / total,
+                text: rows[i]
+            });
+            acc += weights[i];
+        }
+        plain = true;
+        lines = [intro()].concat(out);
+    }
 
     // Retard de la sortie audio (casque Bluetooth, etc.), retranché pour rester calé sur ce qu'on entend.
     property real outputLatency: 0
@@ -99,6 +134,8 @@ ShellRoot {
     onTrackKeyChanged: {
         lines = title ? [intro()] : [];
         synced = false;
+        plain = false;
+        rawPlain = "";
         titleExpired = false;
         titleTimer.restart();
         debounce.restart();
@@ -126,6 +163,14 @@ ShellRoot {
             onStreamFinished: {
                 if (fetcher.key !== root.trackKey)
                     return;
+                if (text.startsWith("#plain\n")) {
+                    root.synced = false;
+                    if (cfg.plainLyrics) {
+                        root.rawPlain = text.slice(7);
+                        root.buildPlain();
+                    }
+                    return;
+                }
                 const parsed = root.parseLrc(text);
                 root.synced = parsed.length > 0;
                 root.lines = [root.intro()].concat(parsed);
@@ -150,7 +195,7 @@ ShellRoot {
     property bool shown: false
     // Sans paroles synchronisées, le titre s'affiche un moment puis la boîte s'efface.
     property bool titleExpired: false
-    readonly property bool boxVisible: shown && lines.length > 0 && (synced || !titleExpired || cfg.noLyricsDelay <= 0)
+    readonly property bool boxVisible: shown && lines.length > 0 && (timed || !titleExpired || cfg.noLyricsDelay <= 0)
 
     onPlayingChanged: {
         if (playing) {
@@ -527,7 +572,7 @@ ShellRoot {
                 Text {
                     visible: cfg.showHeader && text !== ""
                     width: parent.width - (cfg.showControls ? 104 : 24)
-                    text: root.offsetNote ? root.offsetLabel : (root.synced ? (root.artist ? root.title + "  ·  " + root.artist : root.title) : root.artist).toUpperCase()
+                    text: root.offsetNote ? root.offsetLabel : ((root.plain ? "≈ non calé  ·  " : "") + (root.timed ? (root.artist ? root.title + "  ·  " + root.artist : root.title) : root.artist)).toUpperCase()
                     color: cfg.otherText
                     opacity: cfg.headerOpacity
                     font.family: root.headerFamily
@@ -540,7 +585,7 @@ ShellRoot {
 
                 // Sans paroles synchronisées : le titre, dans la voix de la ligne chantée.
                 Text {
-                    visible: !root.synced
+                    visible: !root.timed
                     width: parent.width
                     text: root.title
                     color: cfg.currentText
@@ -582,7 +627,7 @@ ShellRoot {
                     readonly property real otherH: cfg.otherSize * 1.4
                     readonly property real currentH: cfg.currentSize * 1.32
 
-                    visible: root.synced
+                    visible: root.timed
                     width: parent.width
                     // La ligne chantée peut tenir sur plusieurs lignes : la liste grandit avec elle.
                     // Sa hauteur est mesurée à part, sur un texte invisible : la liste ne dépend

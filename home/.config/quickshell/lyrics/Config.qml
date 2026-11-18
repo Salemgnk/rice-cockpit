@@ -89,6 +89,11 @@ QtObject {
     // Retranche automatiquement le retard de la sortie audio (un casque Bluetooth joue
     // le son environ 0,2 s après). La valeur est relue toutes les dix secondes.
     property bool compensateOutputLatency: true
+    // Quand un morceau n'a que des paroles sans horodatage, les afficher quand même,
+    // réparties sur sa durée. C'est approximatif : le bandeau l'annonce par « ≈ NON CALÉ ».
+    property bool plainLyrics: true
+    property real plainStart: 0.06          // part du morceau avant la première ligne (0 à 1)
+    property real plainEnd: 0.95            // part du morceau où la dernière ligne se termine
     property int hideDelay: 4000            // ms avant de disparaître une fois en pause
     property int noLyricsDelay: 6000        // ms d'affichage du titre quand il n'y a pas de paroles (0 = toujours)
     property int scrollDuration: 420        // ms du glissement entre deux lignes
