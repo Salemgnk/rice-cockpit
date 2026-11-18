@@ -144,10 +144,146 @@ Item {
         }
     }
 
+    // ---------- Habillage militaire : mire de visée, graduations, bandeaux ----------
+    // Groupe date-heure à la militaire : jour, heure, lettre du fuseau, mois, année (181205A NOV 26).
+    function dtg(d) {
+        const off = Math.round(-d.getTimezoneOffset() / 60);
+        const letters = "ZABCDEFGHIKLM";
+        const zone = off >= 0 ? letters[Math.min(off, 12)] : "NOPQRSTUVWXY"[Math.min(-off, 12) - 1];
+        const months = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUN", "JUL", "AOU", "SEP", "OCT", "NOV", "DEC"];
+        return ui.two(d.getDate()) + ui.two(d.getHours()) + ui.two(d.getMinutes()) + zone + " " + months[d.getMonth()] + " " + ui.two(d.getFullYear() % 100);
+    }
+
+    Canvas {
+        id: sight
+        anchors.fill: parent
+        onPaint: {
+            const c = getContext("2d");
+            c.reset();
+            const u = ui.u;
+            const cx = reticle.x + reticle.width / 2;
+            const cy = reticle.y + reticle.height / 2;
+            c.lineWidth = 1;
+            // deux cercles de visée
+            for (const [extra, alpha] of [[150, 0.14], [240, 0.08]]) {
+                c.strokeStyle = Qt.rgba(1, 0.97, 0.94, alpha);
+                c.beginPath();
+                c.arc(cx, cy, reticle.height / 2 + extra * u, 0, 2 * Math.PI);
+                c.stroke();
+            }
+            // croix interrompue par le viseur, avec des repères de distance
+            const gap = reticle.width / 2 + 40 * u;
+            c.strokeStyle = Qt.rgba(1, 0.97, 0.94, 0.12);
+            c.beginPath();
+            c.moveTo(60 * u, cy);
+            c.lineTo(cx - gap, cy);
+            c.moveTo(cx + gap, cy);
+            c.lineTo(width - 60 * u, cy);
+            c.moveTo(cx, 110 * u);
+            c.lineTo(cx, reticle.y - 40 * u);
+            c.stroke();
+            c.strokeStyle = Qt.rgba(1, 0.97, 0.94, 0.28);
+            c.beginPath();
+            for (let i = 1; i <= 8; i++) {
+                const h = (i % 4 === 0 ? 7 : 4) * u;
+                for (const side of [-1, 1]) {
+                    const x = cx + side * (gap + i * 46 * u);
+                    if (x > 70 * u && x < width - 70 * u) {
+                        c.moveTo(x, cy - h);
+                        c.lineTo(x, cy + h);
+                    }
+                }
+            }
+            c.stroke();
+            // graduations le long du bord haut et du bord bas du viseur
+            for (let x = 0; x <= reticle.width; x += 20 * u) {
+                const long = Math.round(x / (20 * u)) % 5 === 0;
+                c.strokeStyle = Qt.rgba(1, 0.97, 0.94, long ? 0.36 : 0.18);
+                c.beginPath();
+                c.moveTo(reticle.x + x, reticle.y - (long ? 10 : 5) * u);
+                c.lineTo(reticle.x + x, reticle.y - 1);
+                c.moveTo(reticle.x + x, reticle.y + reticle.height + 1);
+                c.lineTo(reticle.x + x, reticle.y + reticle.height + (long ? 10 : 5) * u);
+                c.stroke();
+            }
+        }
+        Connections {
+            target: reticle
+            function onWidthChanged() { sight.requestPaint(); }
+            function onHeightChanged() { sight.requestPaint(); }
+            function onXChanged() { sight.requestPaint(); }
+            function onYChanged() { sight.requestPaint(); }
+        }
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+    }
+
+    // Bandeau de classification, bordé de bandes obliques de signalisation.
+    component Banner: Item {
+        width: parent.width
+        height: Math.round(26 * ui.u)
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.rgba(0.05, 0.04, 0.07, 0.78)
+        }
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: ui.accent
+            opacity: 0.8
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            color: ui.accent
+            opacity: 0.8
+        }
+        Text {
+            anchors.centerIn: parent
+            text: "ACCÈS RESTREINT  //  PERSONNEL AUTORISÉ UNIQUEMENT"
+            color: ui.accent
+            font.family: ui.mono
+            font.weight: Font.Medium
+            font.pixelSize: Math.round(12 * ui.u)
+            font.letterSpacing: 3 * ui.u
+        }
+        Repeater {
+            model: 2
+            Canvas {
+                required property int index
+                x: index === 0 ? 40 * ui.u : parent.width - width - 40 * ui.u
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.round(210 * ui.u)
+                height: Math.round(14 * ui.u)
+                onPaint: {
+                    const c = getContext("2d");
+                    c.reset();
+                    c.fillStyle = Qt.rgba(ui.accent.r, ui.accent.g, ui.accent.b, 0.85);
+                    for (let x = -height; x < width + height; x += height * 2) {
+                        c.beginPath();
+                        c.moveTo(x, height);
+                        c.lineTo(x + height, 0);
+                        c.lineTo(x + height * 2, 0);
+                        c.lineTo(x + height, height);
+                        c.closePath();
+                        c.fill();
+                    }
+                }
+            }
+        }
+    }
+    Banner {
+        y: Math.round(34 * ui.u)
+    }
+    Banner {
+        y: parent.height - height - Math.round(34 * ui.u)
+    }
+
     // ---------- Relevés ----------
     Column {
-        x: 44 * ui.u
-        y: 40 * ui.u
+        x: 60 * ui.u
+        y: 80 * ui.u
         spacing: 6 * ui.u
         Row {
             spacing: 10 * ui.u
@@ -175,18 +311,22 @@ Item {
             }
         }
         Readout {
-            text: "MACHINE  " + sddm.hostName
+            text: "UNITÉ  " + sddm.hostName.toUpperCase()
+        }
+        Readout {
+            text: "POSTE DE COMMANDEMENT"
+            opacity: 0.45
         }
     }
 
     Column {
         anchors.right: parent.right
-        anchors.rightMargin: 44 * ui.u
-        y: 40 * ui.u
+        anchors.rightMargin: 60 * ui.u
+        y: 80 * ui.u
         spacing: 6 * ui.u
         Readout {
             anchors.right: parent.right
-            text: Qt.formatDate(ui.now, "yyyy-MM-dd")
+            text: ui.dtg(ui.now)
             opacity: 0.9
         }
         Action {
@@ -197,17 +337,17 @@ Item {
     }
 
     Readout {
-        x: 44 * ui.u
+        x: 60 * ui.u
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 40 * ui.u
+        anchors.bottomMargin: 80 * ui.u
         text: "ENTRÉE  valider     TAB  changer de champ"
         opacity: 0.5
     }
     Row {
         anchors.right: parent.right
-        anchors.rightMargin: 44 * ui.u
+        anchors.rightMargin: 60 * ui.u
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 40 * ui.u
+        anchors.bottomMargin: 80 * ui.u
         spacing: 34 * ui.u
         Action {
             visible: sddm.canSuspend
@@ -242,23 +382,23 @@ Item {
                 readonly property bool atBottom: index >= 2
                 x: atRight ? reticle.width - width : 0
                 y: atBottom ? reticle.height - height : 0
-                width: 34 * ui.u
-                height: 34 * ui.u
+                width: 44 * ui.u
+                height: 44 * ui.u
                 Rectangle {
                     x: parent.atRight ? parent.width - width : 0
                     y: parent.atBottom ? parent.height - height : 0
                     width: parent.width
-                    height: Math.max(1, 1.5 * ui.u)
+                    height: Math.max(2, 2.5 * ui.u)
                     color: ui.cream
-                    opacity: 0.55
+                    opacity: 0.85
                 }
                 Rectangle {
                     x: parent.atRight ? parent.width - width : 0
                     y: parent.atBottom ? parent.height - height : 0
-                    width: Math.max(1, 1.5 * ui.u)
+                    width: Math.max(2, 2.5 * ui.u)
                     height: parent.height
                     color: ui.cream
-                    opacity: 0.55
+                    opacity: 0.85
                 }
             }
         }
