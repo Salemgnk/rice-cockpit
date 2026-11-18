@@ -19,7 +19,8 @@ ShellRoot {
 
     // ---------- Réglages ----------
     readonly property int barHeight: 38
-    readonly property int gap: 8                 // écart avec les bords de l'écran
+    readonly property int gap: 8                 // écart avec les bords gauche et droit de l'écran
+    readonly property int topGap: 3              // écart avec le haut de l'écran
     readonly property int radius: 5
     readonly property int panelRadius: 7
     readonly property color ink: "#15121b"
@@ -955,8 +956,8 @@ ShellRoot {
             left: true
             right: true
         }
-        implicitHeight: root.barHeight + root.gap
-        exclusiveZone: root.barHeight + root.gap
+        implicitHeight: root.barHeight + root.topGap
+        exclusiveZone: root.barHeight + root.topGap
 
         BackgroundEffect.blurRegion: Region {
             item: bar
@@ -966,7 +967,7 @@ ShellRoot {
         Rectangle {
             id: bar
             x: root.gap
-            y: root.gap
+            y: root.topGap
             width: parent.width - root.gap * 2
             height: root.barHeight
             radius: root.radius
@@ -1512,7 +1513,7 @@ ShellRoot {
             id: card
             readonly property real wanted: root.popupCenter - width / 2
             x: Math.max(root.gap, Math.min(overlay.width - width - root.gap, wanted))
-            y: root.popup === "launcher" ? Math.round(overlay.height * 0.2) : root.gap + root.barHeight + 8
+            y: root.popup === "launcher" ? Math.round(overlay.height * 0.2) : root.topGap + root.barHeight + 8
             readonly property Item panel: root.popup === "calendar" ? calendar : root.popup === "wifi" ? wifiPanel : root.popup === "battery" ? batteryPanel : root.popup === "bluetooth" ? btPanel : root.popup === "notifications" ? notifPanel : root.popup === "launcher" ? launcherPanel : root.popup === "power" ? powerPanel : root.popup === "system" ? systemPanel : volumePanel
             width: root.popup === "launcher" ? 600 : root.popup === "power" ? 280 : root.popup === "system" ? 400 : root.popup === "notifications" ? 360 : (root.popup === "calendar" || root.popup === "battery" ? 300 : 320)
             height: panel.height + 36
@@ -3083,7 +3084,7 @@ ShellRoot {
             right: true
         }
         margins {
-            top: root.gap + root.barHeight + 8
+            top: root.topGap + root.barHeight + 8
             right: root.gap
         }
         implicitWidth: 380
