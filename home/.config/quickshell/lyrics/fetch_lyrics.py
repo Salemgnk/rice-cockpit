@@ -21,6 +21,7 @@ CACHE = os.path.join(
     os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "lyrics-box"
 )
 MISS_TTL = 24 * 3600  # on retente au bout d'un jour quand rien n'a été trouvé
+KEEP = 180 * 24 * 3600  # des paroles pas relues depuis six mois sont effacées
 TIMEOUT = 10
 PLAIN = "#plain\n"  # en-tête des paroles sans horodatage
 
@@ -79,6 +80,30 @@ def lookup(title, artist, album, duration):
     return PLAIN + plain + "\n" if plain else ""
 
 
+def prune():
+    """Ménage du cache, au plus une fois par jour."""
+    stamp = os.path.join(CACHE, ".menage")
+    now = time.time()
+    try:
+        if now - os.path.getmtime(stamp) < 24 * 3600:
+            return
+    except OSError:
+        pass
+    for name in os.listdir(CACHE):
+        if not name.endswith(".lrc"):
+            continue
+        path = os.path.join(CACHE, name)
+        try:
+            age = now - os.path.getmtime(path)
+            # Recherche restée vide et périmée, ou paroles plus écoutées depuis longtemps.
+            if age > KEEP or (os.path.getsize(path) == 0 and age > MISS_TTL):
+                os.remove(path)
+        except OSError:
+            pass
+    with open(stamp, "w"):
+        pass
+
+
 def main():
     args = sys.argv[1:] + [""] * 4
     title, artist, album = args[0].strip(), args[1].strip(), args[2].strip()
@@ -89,11 +114,15 @@ def main():
     if not title:
         return 0
 
-    key = hashlib.sha1(f"{title}\n{artist}".lower().encode()).hexdigest()
+    # La durée fait partie de la clé : la version studio et la version live d'un même
+    # titre n'ont pas les mêmes paroles calées.
+    key = hashlib.sha1(f"{title}\n{artist}\n{round(duration)}".lower().encode()).hexdigest()
     path = os.path.join(CACHE, key + ".lrc")
     if os.path.exists(path):
         size = os.path.getsize(path)
         if size > 0 or time.time() - os.path.getmtime(path) < MISS_TTL:
+            if size > 0:
+                os.utime(path)  # date de dernière écoute, pour le ménage
             with open(path, encoding="utf-8") as f:
                 sys.stdout.write(f.read())
             return 0
@@ -108,6 +137,8 @@ def main():
     with open(path, "w", encoding="utf-8") as f:
         f.write(lrc)
     sys.stdout.write(lrc)
+    sys.stdout.flush()
+    prune()
     return 0
 
 

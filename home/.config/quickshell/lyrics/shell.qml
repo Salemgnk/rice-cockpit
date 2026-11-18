@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 
 ShellRoot {
     id: root
@@ -84,11 +85,25 @@ ShellRoot {
             onStreamFinished: root.outputLatency = parseFloat(text) || 0
         }
     }
+    // Le retard est remesuré quand il a une raison de changer : la lecture démarre ou la
+    // sortie audio change (casque branché ou débranché). Un relevé par minute sert de filet.
     Timer {
-        interval: 10000
+        id: latencySoon
+        interval: 1500      // le temps que le flux audio soit établi
+        onTriggered: latencyQuery.running = true
+    }
+    Timer {
+        interval: 60000
         repeat: true
         running: cfg.compensateOutputLatency && root.playing
         onTriggered: latencyQuery.running = true
+    }
+    Connections {
+        target: Pipewire
+        enabled: cfg.compensateOutputLatency
+        function onDefaultAudioSinkChanged() {
+            latencySoon.restart();
+        }
     }
     readonly property real pos: player ? player.position + cfg.offset + trackOffset - (cfg.compensateOutputLatency ? outputLatency : 0) : 0
     readonly property int index: {
@@ -221,6 +236,8 @@ ShellRoot {
 
     onPlayingChanged: {
         arm();
+        if (playing && cfg.compensateOutputLatency)
+            latencySoon.restart();
         if (playing) {
             hideTimer.stop();
             shown = true;
