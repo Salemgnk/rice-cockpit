@@ -1,6 +1,7 @@
 # Écran de démarrage « cockpit ».
-# Un viseur au centre de l'écran : titre, journal des services que systemd démarre
-# réellement, barre d'avancement, pourcentage et temps écoulé.
+# Style militaire : photo de fond, mire de visée et bandeaux de classification (dans l'image
+# de fond), puis au centre un viseur avec le titre, le journal des services que systemd
+# démarre réellement, la barre d'avancement, le pourcentage et le temps écoulé.
 
 Window.SetBackgroundTopColor(0.051, 0.043, 0.071);
 Window.SetBackgroundBottomColor(0.051, 0.043, 0.071);
@@ -11,6 +12,15 @@ screen.h = Window.GetHeight();
 # Police des textes écrits à la volée (les titres, eux, sont des images).
 font.small = "monospace 11";
 font.note = "monospace 10";
+
+# ---------- Fond : photo, mire de visée, bandeaux et graduations (image fabriquée par build.py) ----------
+# L'image est faite pour 1920x1080 ; sur un autre écran elle est agrandie pour le couvrir.
+bg.image = Image("background.png");
+bg.scale = screen.w / bg.image.GetWidth();
+if (screen.h / bg.image.GetHeight() > bg.scale) bg.scale = screen.h / bg.image.GetHeight();
+if (bg.scale != 1) bg.image = bg.image.Scale(Math.Int(bg.image.GetWidth() * bg.scale), Math.Int(bg.image.GetHeight() * bg.scale));
+bg.sprite = Sprite(bg.image);
+bg.sprite.SetPosition(Math.Int(screen.w / 2 - bg.image.GetWidth() / 2), Math.Int(screen.h / 2 - bg.image.GetHeight() / 2), 0);
 
 # ---------- Viseur ----------
 frame.image = Image("frame.png");
@@ -58,7 +68,7 @@ fun log_draw() {
             last = 1;
             if (i < log.count - 1 && log.text[i + 1] != "") last = 0;
             if (last == 1) {
-                image = Image.Text("[ .. ] " + log.text[i], 1.0, 0.973, 0.937, 1, font.small);
+                image = Image.Text("[ >> ] " + log.text[i], 1.0, 0.973, 0.937, 1, font.small);
             } else {
                 image = Image.Text("[ OK ] " + log.text[i], 0.659, 0.624, 0.690, 1, font.small);
             }
@@ -93,7 +103,7 @@ Plymouth.SetUpdateStatusFunction(status_callback);
 
 # ---------- Barre d'avancement ----------
 bar.y = frame.y + 330;
-track.sprite = Sprite(Image("track.png").Scale(inner.w, 3));
+track.sprite = Sprite(Image("track.png").Scale(inner.w, 4));
 track.sprite.SetPosition(inner.x, bar.y, 2);
 bar.image = Image("bar.png");
 bar.sprite = Sprite();
@@ -115,7 +125,7 @@ fun progress_callback(duration, progress) {
     if (progress < 0) progress = 0;
     width = Math.Int(inner.w * progress);
     if (width < 1) width = 1;
-    bar.sprite.SetImage(bar.image.Scale(width, 3));
+    bar.sprite.SetImage(bar.image.Scale(width, 4));
 
     percent.sprite.SetImage(Image.Text(pad(Math.Int(progress * 100), 3) + " %", 1.0, 0.973, 0.937, 1, font.small));
 

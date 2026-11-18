@@ -1,5 +1,6 @@
-# Menu GRUB « cockpit » : viseur, entrées en chasse fixe, ligne choisie marquée d'un trait abricot.
-# Le fond (viseur, titre, aide) est l'image background.png, fabriquée par build.py.
+# Menu GRUB « cockpit », style militaire : entrées en chasse fixe, ligne choisie marquée d'un
+# trait abricot. Le fond (photo, mire, bandeaux, viseur, titre, aide) est background.png,
+# fabriqué par build.py.
 
 title-text: ""
 desktop-image: "background.png"
@@ -33,10 +34,10 @@ terminal-border: "0"
 + label {
     id = "__timeout__"
     left = 50%-390
-    top = 730
+    top = 740
     width = 780
     height = 20
-    text = "DEMARRAGE AUTOMATIQUE DANS %d S"
+    text = "ENGAGEMENT AUTOMATIQUE DANS %d S"
     font = "JetBrains Mono Regular 12"
     color = "#a89fb0"
 }
