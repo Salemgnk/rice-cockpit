@@ -153,7 +153,7 @@ ShellRoot {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
 
-    // ---------- Panneau déroulant ouvert : "", "volume", "calendar", "wifi", "battery", "bluetooth", "notifications", "launcher" ou "power" ----------
+    // ---------- Panneau déroulant ouvert : "", "volume", "calendar", "wifi", "battery", "bluetooth", "notifications", "launcher", "power" ou "system" ----------
     property string popup: ""
     property real popupCenter: 0        // abscisse du bouton qui l'a ouvert
     function toggle(name, item) {
@@ -191,6 +191,8 @@ ShellRoot {
                 root.openPower("");
                 return;
             }
+            if (name === "system")
+                root.popupCenter = win.width - 420;
             root.popupCenter = name === "calendar" ? win.width / 2 : win.width - 260;
             if (name === "wifi")
                 root.refreshWifi();
@@ -335,6 +337,58 @@ ShellRoot {
         if (battery.state === UPowerDeviceState.Discharging)
             return battery.timeToEmpty > 0 ? "Sur batterie · reste " + duration(battery.timeToEmpty) : "Sur batterie";
         return "Branchée";
+    }
+
+    // ---------- Relevés système ----------
+    // sysmon.py écrit une ligne JSON toutes les deux secondes.
+    property var sys: ({
+            cpu: 0,
+            cores: [],
+            temp: null,
+            load: 0,
+            uptime: 0,
+            memUsed: 0,
+            memTotal: 1,
+            swapUsed: 0,
+            swapTotal: 0,
+            diskUsed: 0,
+            diskTotal: 1,
+            rx: 0,
+            tx: 0,
+            top: []
+        })
+    property var cpuHistory: []         // les 60 derniers relevés du processeur (deux minutes)
+    Process {
+        command: ["python3", Quickshell.shellDir + "/sysmon.py"]
+        running: true
+        stdout: SplitParser {
+            onRead: line => {
+                try {
+                    const d = JSON.parse(line);
+                    root.sys = d;
+                    root.cpuHistory = root.cpuHistory.concat([d.cpu]).slice(-60);
+                } catch (e) {}
+            }
+        }
+    }
+    function gigas(bytes) {
+        return (bytes / 1073741824).toFixed(1).replace(".", ",");
+    }
+    function rate(bytesPerSecond) {
+        if (bytesPerSecond >= 1048576)
+            return (bytesPerSecond / 1048576).toFixed(1).replace(".", ",") + " Mo/s";
+        if (bytesPerSecond >= 1024)
+            return Math.round(bytesPerSecond / 1024) + " ko/s";
+        return Math.round(bytesPerSecond) + " o/s";
+    }
+    function uptimeText(seconds) {
+        const d = Math.floor(seconds / 86400);
+        const h = Math.floor(seconds % 86400 / 3600);
+        const m = Math.floor(seconds % 3600 / 60);
+        return (d > 0 ? d + " j " : "") + h + " h " + String(m).padStart(2, "0");
+    }
+    function heat(value, warn, alert) {
+        return value >= alert ? Qt.color("#ff8fa3") : (value >= warn ? Qt.color("#f5c97b") : root.cream);
     }
 
     // ---------- Alimentation ----------
@@ -492,7 +546,12 @@ ShellRoot {
         usage.counts = counts;
         usageFile.writeAdapter();
         popup = "";
-        app.execute();
+        // L'application est lancée dans son propre groupe systemd. Sans cela elle resterait
+        // rattachée au service de la barre, et serait fermée à chaque relance de la barre.
+        if (app.id)
+            Quickshell.execDetached(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "gtk-launch", app.id]);
+        else
+            app.execute();
     }
     FileView {
         id: usageFile
@@ -967,6 +1026,33 @@ ShellRoot {
                     }
                 }
 
+                // --- Système : clic = tableau de bord ---
+                Item {
+                    id: sysButton
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: sysRow.width + 16
+                    height: root.barHeight - 8
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: root.cream
+                        opacity: root.popup === "system" ? 0.12 : (sysHover.containsMouse ? 0.07 : 0)
+                    }
+                    Readout {
+                        id: sysRow
+                        anchors.centerIn: parent
+                        label: "CPU"
+                        value: Math.round(root.sys.cpu) + "%"
+                        valueColor: root.heat(root.sys.cpu, 70, 90)
+                    }
+                    MouseArea {
+                        id: sysHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.toggle("system", sysButton)
+                    }
+                }
+
                 // --- Notifications : clic = historique ---
                 Item {
                     id: bellButton
@@ -1231,8 +1317,8 @@ ShellRoot {
             readonly property real wanted: root.popupCenter - width / 2
             x: Math.max(root.gap, Math.min(overlay.width - width - root.gap, wanted))
             y: root.popup === "launcher" ? Math.round(overlay.height * 0.2) : root.gap + root.barHeight + 8
-            readonly property Item panel: root.popup === "calendar" ? calendar : root.popup === "wifi" ? wifiPanel : root.popup === "battery" ? batteryPanel : root.popup === "bluetooth" ? btPanel : root.popup === "notifications" ? notifPanel : root.popup === "launcher" ? launcherPanel : root.popup === "power" ? powerPanel : volumePanel
-            width: root.popup === "launcher" ? 600 : root.popup === "power" ? 280 : root.popup === "notifications" ? 360 : (root.popup === "calendar" || root.popup === "battery" ? 300 : 320)
+            readonly property Item panel: root.popup === "calendar" ? calendar : root.popup === "wifi" ? wifiPanel : root.popup === "battery" ? batteryPanel : root.popup === "bluetooth" ? btPanel : root.popup === "notifications" ? notifPanel : root.popup === "launcher" ? launcherPanel : root.popup === "power" ? powerPanel : root.popup === "system" ? systemPanel : volumePanel
+            width: root.popup === "launcher" ? 600 : root.popup === "power" ? 280 : root.popup === "system" ? 400 : root.popup === "notifications" ? 360 : (root.popup === "calendar" || root.popup === "battery" ? 300 : 320)
             height: panel.height + 36
             radius: root.panelRadius
             color: root.withAlpha(root.ink, 0.92)
@@ -2315,6 +2401,289 @@ ShellRoot {
                     font.family: root.sans
                     font.pixelSize: 10
                     font.letterSpacing: 1.2
+                }
+            }
+
+            // ===== Tableau de bord système =====
+            component Gauge: Item {
+                property string label
+                property string value
+                property real ratio: 0
+                property color tint: root.accent
+                width: parent.width
+                height: 30
+                Text {
+                    anchors.left: parent.left
+                    text: parent.label
+                    color: root.cream
+                    opacity: 0.62
+                    font.family: root.sans
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1.6
+                }
+                Text {
+                    anchors.right: parent.right
+                    text: parent.value
+                    color: root.cream
+                    font.family: root.sans
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 4
+                    color: root.cream
+                    opacity: 0.14
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width * Math.max(0, Math.min(1, parent.ratio))
+                    height: 4
+                    color: parent.tint
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: 400
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+            }
+
+            Column {
+                id: systemPanel
+                visible: root.popup === "system"
+                x: 18
+                y: 18
+                width: parent.width - 36
+                spacing: 14
+
+                // En-tête : processeur en grand, charge et durée d'allumage
+                Item {
+                    width: parent.width
+                    height: 40
+                    Column {
+                        anchors.left: parent.left
+                        anchors.bottom: parent.bottom
+                        spacing: 3
+                        Text {
+                            text: "PROCESSEUR"
+                            color: root.cream
+                            opacity: 0.62
+                            font.family: root.sans
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 1.6
+                        }
+                        Text {
+                            text: "charge " + root.sys.load.toFixed(2).replace(".", ",") + "  ·  allumé " + root.uptimeText(root.sys.uptime)
+                            color: root.cream
+                            opacity: 0.5
+                            font.family: root.sans
+                            font.pixelSize: 10
+                        }
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        spacing: 14
+                        Text {
+                            visible: root.sys.temp !== null
+                            anchors.baseline: cpuBig.baseline
+                            text: root.sys.temp + " °C"
+                            color: root.heat(root.sys.temp || 0, 80, 92)
+                            font.family: root.sans
+                            font.pixelSize: 13
+                        }
+                        Text {
+                            id: cpuBig
+                            text: Math.round(root.sys.cpu) + " %"
+                            color: root.heat(root.sys.cpu, 70, 90)
+                            font.family: root.sans
+                            font.pixelSize: 26
+                        }
+                    }
+                }
+
+                // Historique du processeur : deux minutes, une barre par relevé
+                Item {
+                    width: parent.width
+                    height: 44
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: 1
+                        color: root.cream
+                        opacity: 0.2
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        spacing: 2
+                        Repeater {
+                            model: root.cpuHistory
+                            Rectangle {
+                                required property var modelData
+                                anchors.bottom: parent.bottom
+                                width: (systemPanel.width - 59 * 2) / 60
+                                height: Math.max(1, 43 * modelData / 100)
+                                color: root.heat(modelData, 70, 90) === root.cream ? root.accent : root.heat(modelData, 70, 90)
+                                opacity: 0.85
+                            }
+                        }
+                    }
+                }
+
+                // Un trait par cœur
+                Column {
+                    width: parent.width
+                    spacing: 5
+                    Text {
+                        text: root.sys.cores.length + " CŒURS"
+                        color: root.cream
+                        opacity: 0.62
+                        font.family: root.sans
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.6
+                    }
+                    Row {
+                        id: coreRow
+                        width: parent.width
+                        height: 22
+                        spacing: 3
+                        Repeater {
+                            model: root.sys.cores
+                            Item {
+                                required property var modelData
+                                width: (coreRow.width - (root.sys.cores.length - 1) * 3) / Math.max(1, root.sys.cores.length)
+                                height: coreRow.height
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: root.cream
+                                    opacity: 0.10
+                                }
+                                Rectangle {
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width
+                                    height: Math.max(1, parent.height * parent.modelData / 100)
+                                    color: root.heat(parent.modelData, 70, 90) === root.cream ? root.accent : root.heat(parent.modelData, 70, 90)
+                                    Behavior on height {
+                                        NumberAnimation {
+                                            duration: 400
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Gauge {
+                    label: "MÉMOIRE"
+                    value: root.gigas(root.sys.memUsed) + " / " + root.gigas(root.sys.memTotal) + " Go"
+                    ratio: root.sys.memUsed / root.sys.memTotal
+                    tint: ratio > 0.9 ? "#ff8fa3" : root.accent
+                }
+                Gauge {
+                    visible: root.sys.swapTotal > 0
+                    label: "ÉCHANGE"
+                    value: root.gigas(root.sys.swapUsed) + " / " + root.gigas(root.sys.swapTotal) + " Go"
+                    ratio: root.sys.swapTotal > 0 ? root.sys.swapUsed / root.sys.swapTotal : 0
+                    tint: root.muted
+                }
+                Gauge {
+                    label: "DISQUE"
+                    value: root.gigas(root.sys.diskUsed) + " / " + root.gigas(root.sys.diskTotal) + " Go"
+                    ratio: root.sys.diskUsed / root.sys.diskTotal
+                    tint: ratio > 0.9 ? "#ff8fa3" : root.accent
+                }
+
+                // Réseau
+                Item {
+                    width: parent.width
+                    height: 16
+                    Text {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "RÉSEAU"
+                        color: root.cream
+                        opacity: 0.62
+                        font.family: root.sans
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.6
+                    }
+                    Text {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "↓ " + root.rate(root.sys.rx) + "    ↑ " + root.rate(root.sys.tx)
+                        color: root.cream
+                        font.family: root.sans
+                        font.pixelSize: 11
+                    }
+                }
+
+                // Processus les plus gourmands
+                Column {
+                    width: parent.width
+                    spacing: 3
+                    Text {
+                        text: "PROCESSUS"
+                        color: root.cream
+                        opacity: 0.62
+                        font.family: root.sans
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.6
+                        bottomPadding: 3
+                    }
+                    Repeater {
+                        model: root.sys.top
+                        Item {
+                            id: procRow
+                            required property var modelData
+                            width: parent.width
+                            height: 18
+                            Text {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 150
+                                text: procRow.modelData.name
+                                color: root.cream
+                                opacity: 0.9
+                                font.family: root.sans
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                anchors.right: parent.right
+                                anchors.rightMargin: 78
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: procRow.modelData.cpu.toFixed(1).replace(".", ",") + " %"
+                                color: root.heat(procRow.modelData.cpu, 80, 150)
+                                font.family: root.sans
+                                font.pixelSize: 11
+                            }
+                            Text {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: procRow.modelData.mem >= 1073741824 ? root.gigas(procRow.modelData.mem) + " Go" : Math.round(procRow.modelData.mem / 1048576) + " Mo"
+                                color: root.cream
+                                opacity: 0.55
+                                font.family: root.sans
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
+                    Text {
+                        visible: root.sys.top.length === 0
+                        text: "rien de notable"
+                        color: root.cream
+                        opacity: 0.5
+                        font.family: root.sans
+                        font.pixelSize: 11
+                    }
                 }
             }
 

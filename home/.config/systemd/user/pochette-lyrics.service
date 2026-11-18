@@ -5,6 +5,9 @@ After=graphical-session.target
 
 [Service]
 ExecStart=/usr/bin/quickshell -c lyrics
+# Seul le programme principal est arrêté à la relance : rien de ce qui a été lancé
+# depuis la barre n'est fermé avec elle.
+KillMode=process
 Restart=always
 RestartSec=1
 
