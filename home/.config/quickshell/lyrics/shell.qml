@@ -183,13 +183,35 @@ ShellRoot {
         }
     }
 
-    // La position MPRIS ne se met pas à jour seule : on la fait avancer.
+    // La position MPRIS ne se met pas à jour seule : il faut la redemander.
+    // Plutôt que de le faire dix fois par seconde, on vise l'instant exact où la ligne
+    // suivante commence. Un relevé de contrôle toutes les 500 ms rattrape un saut dans
+    // le morceau que le lecteur n'aurait pas annoncé.
     Timer {
-        interval: 100
-        repeat: true
-        running: root.playing
-        onTriggered: root.player.positionChanged()
+        id: tick
+        onTriggered: {
+            if (root.player)
+                root.player.positionChanged();
+            root.arm();
+        }
     }
+    function arm() {
+        if (!playing || !player) {
+            tick.stop();
+            return;
+        }
+        let wait = cfg.showProgress ? 250 : 500;
+        if (index + 1 < lines.length) {
+            const rate = player.rate > 0 ? player.rate : 1;
+            const untilNext = (lines[index + 1].t - pos) / rate * 1000;
+            if (untilNext > 0)
+                wait = Math.min(wait, untilNext + 4);
+        }
+        tick.interval = Math.max(16, wait);
+        tick.restart();
+    }
+    onLinesChanged: arm()
+    onPosChanged: arm()
 
     // ---------- Apparition / disparition ----------
     property bool shown: false
@@ -198,6 +220,7 @@ ShellRoot {
     readonly property bool boxVisible: shown && lines.length > 0 && (timed || !titleExpired || cfg.noLyricsDelay <= 0)
 
     onPlayingChanged: {
+        arm();
         if (playing) {
             hideTimer.stop();
             shown = true;
@@ -211,6 +234,7 @@ ShellRoot {
         shown = playing;
         titleTimer.restart();
         computeAccent();
+        arm();
     }
     Timer {
         id: hideTimer
