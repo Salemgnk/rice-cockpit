@@ -1,0 +1,42 @@
+# Menu GRUB « cockpit » : viseur, entrées en chasse fixe, ligne choisie marquée d'un trait abricot.
+# Le fond (viseur, titre, aide) est l'image background.png, fabriquée par build.py.
+
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#0d0b12"
+terminal-font: "JetBrains Mono Regular 12"
+terminal-left: "8%"
+terminal-top: "8%"
+terminal-width: "84%"
+terminal-height: "84%"
+terminal-border: "0"
+
++ boot_menu {
+    left = 50%-390
+    top = 480
+    width = 780
+    height = 230
+    item_font = "JetBrains Mono Regular 18"
+    selected_item_font = "JetBrains Mono Medium Regular 18"
+    item_color = "#fff8ef"
+    selected_item_color = "#f0b98d"
+    item_height = 36
+    item_padding = 0
+    item_spacing = 8
+    item_icon_space = 0
+    icon_width = 0
+    icon_height = 0
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = false
+}
+
++ label {
+    id = "__timeout__"
+    left = 50%-390
+    top = 730
+    width = 780
+    height = 20
+    text = "DEMARRAGE AUTOMATIQUE DANS %d S"
+    font = "JetBrains Mono Regular 12"
+    color = "#a89fb0"
+}

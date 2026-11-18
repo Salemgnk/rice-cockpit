@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Cockpit
+Description=Séquence de démarrage dans un viseur, journal réel des services, barre d'avancement
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/cockpit
+ScriptFile=/usr/share/plymouth/themes/cockpit/cockpit.script
