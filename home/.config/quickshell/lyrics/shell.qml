@@ -357,7 +357,27 @@ ShellRoot {
     function nudgeOffset(delta) {
         setOffset(trackOffset + delta);
     }
-    readonly property string offsetLabel: "CALAGE " + (trackOffset > 0 ? "+" : "") + trackOffset.toFixed(1).replace(".", ",") + " S"
+    // Le bandeau dit le résultat en clair, pas un signe : « plus tôt » ou « plus tard ».
+    readonly property string offsetLabel: {
+        if (trackOffset === 0)
+            return "CALAGE À ZÉRO";
+        return "PAROLES " + Math.abs(trackOffset).toFixed(1).replace(".", ",") + " S PLUS " + (trackOffset > 0 ? "TÔT" : "TARD");
+    }
+    // Un cran de molette vaut 120 ; un pavé tactile envoie beaucoup de petites valeurs,
+    // qu'on additionne jusqu'à atteindre un cran.
+    property real wheelAcc: 0
+    function wheelOffset(dy) {
+        if (dy === 0)
+            return;
+        if ((dy > 0) !== (wheelAcc > 0))
+            wheelAcc = 0;
+        wheelAcc += dy;
+        while (Math.abs(wheelAcc) >= 120) {
+            const up = wheelAcc > 0;
+            nudgeOffset(up ? 0.1 : -0.1);
+            wheelAcc += up ? -120 : 120;
+        }
+    }
 
     // quickshell ipc -c lyrics call lyrics offset 0.1 | resetOffset
     IpcHandler {
@@ -800,7 +820,7 @@ ShellRoot {
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             // Molette : avance ou retarde les paroles de ce morceau.
-                            onWheel: wheel => root.nudgeOffset(wheel.angleDelta.y > 0 ? 0.1 : -0.1)
+                            onWheel: wheel => root.wheelOffset(wheel.angleDelta.y)
                             onClicked: mouse => {
                                 if (mouse.button === Qt.RightButton) {
                                     root.setOffset(0);
