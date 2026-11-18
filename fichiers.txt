@@ -17,3 +17,6 @@
 .local/share/color-schemes/Encre.colors
 .local/share/plasma/look-and-feel/local.cockpit.splash
 .local/share/applications/pochette-launcher.desktop
+.config/kitty/session_saver.py
+.local/bin/kitty-reprise
+.local/share/applications/kitty.desktop

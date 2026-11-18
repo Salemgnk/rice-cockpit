@@ -1,0 +1,8 @@
+#!/bin/sh
+# Ouvre Kitty. Si aucun Kitty ne tourne, rouvre les onglets de la dernière fois ;
+# sinon ouvre simplement une nouvelle fenêtre.
+SESSION="$HOME/.local/state/kitty/derniere.kitty-session"
+if ! pgrep -x kitty >/dev/null && [ -s "$SESSION" ]; then
+    exec kitty --session "$SESSION" "$@"
+fi
+exec kitty "$@"
