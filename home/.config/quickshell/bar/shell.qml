@@ -208,6 +208,11 @@ ShellRoot {
             else
                 root.openLauncher();
         }
+        // Ouvre le lanceur avec un texte déjà saisi, par exemple « p » pour le presse-papiers.
+        function search(text: string): void {
+            root.openLauncher();
+            launcherInput.text = text;
+        }
         function close(): void {
             root.popup = "";
         }
@@ -477,12 +482,150 @@ ShellRoot {
         armed = armId || "";
     }
 
-    // ---------- Lanceur d'applications ----------
-    // Ouvrir : bouton APP de la barre, ou  quickshell ipc -c bar call bar launcher
+    // ---------- Lanceur ----------
+    // Ouvrir : bouton APP de la barre, Meta, ou  quickshell ipc -c bar call bar launcher
+    //
+    // Applications par défaut. Un préfixe change de mode :
+    //   f texte   fichiers (index Baloo)          p texte   presse-papiers (Klipper)
+    //   w texte   recherche web                   > cmd     commande dans un terminal
+    //   = calcul  ou directement une opération :  12*37   2^10   sqrt(2)
     property string query: ""
     property int selected: 0
     readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay && a.name)
+
+    readonly property string mode: {
+        const q = query;
+        if (/^f\s/i.test(q))
+            return "files";
+        if (/^p(\s|$)/i.test(q))
+            return "clip";
+        if (/^w\s/i.test(q))
+            return "web";
+        if (q.startsWith(">"))
+            return "cmd";
+        return "apps";
+    }
+    readonly property string term: mode === "apps" ? query.trim() : query.replace(/^(.\s*)/, "").trim()
+
+    // Calcul : seuls chiffres, opérateurs et quelques fonctions sont acceptés avant évaluation.
+    function calc(src) {
+        const explicit = src.trim().startsWith("=");
+        let e = src.trim().replace(/^=/, "").trim().toLowerCase();
+        if (e === "")
+            return null;
+        e = e.replace(/,/g, ".").replace(/×/g, "*").replace(/÷/g, "/").replace(/\^/g, "**");
+        if (!/^(?:[\d.\s+\-*\/%()]|pi|sqrt|sin|cos|tan|log|ln|abs|round|floor|ceil)+$/.test(e))
+            return null;
+        if (!explicit && !/[+\-*\/%]|sqrt|sin|cos|tan|log|ln|abs|round|floor|ceil/.test(e.replace(/^-/, "")))
+            return null;
+        e = e.replace(/\bpi\b/g, "Math.PI").replace(/\bln\b/g, "Math.log").replace(/\blog\b/g, "Math.log10").replace(/\b(sqrt|sin|cos|tan|abs|round|floor|ceil)\b/g, "Math.$1");
+        try {
+            const v = eval("(" + e + ")");
+            if (typeof v !== "number" || !isFinite(v))
+                return null;
+            return String(parseFloat(v.toPrecision(12))).replace(".", ",");
+        } catch (err) {
+            return null;
+        }
+    }
+
+    // Résultats venus d'un programme extérieur (fichiers, presse-papiers)
+    property var asyncItems: []
+    onQueryChanged: {
+        if (mode === "files" || mode === "clip")
+            asyncTimer.restart();
+        else
+            asyncItems = [];
+    }
+    Timer {
+        id: asyncTimer
+        interval: 220
+        onTriggered: {
+            if (root.mode === "files") {
+                if (root.term.length < 2) {
+                    root.asyncItems = [];
+                    return;
+                }
+                if (fileSearch.running)
+                    return;
+                fileSearch.wanted = root.term;
+                fileSearch.command = ["baloosearch6", "-l", "8", root.term];
+                fileSearch.running = true;
+            } else if (root.mode === "clip" && !clipQuery.running) {
+                clipQuery.running = true;
+            }
+        }
+    }
+    Process {
+        id: fileSearch
+        property string wanted: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root.mode !== "files")
+                    return;
+                const home = Quickshell.env("HOME");
+                root.asyncItems = text.split("\n").filter(l => l.startsWith("/")).slice(0, 8).map(path => {
+                    const i = path.lastIndexOf("/");
+                    const dir = path.slice(0, i) || "/";
+                    return {
+                        kind: "file",
+                        id: "file:" + path,
+                        name: path.slice(i + 1),
+                        genericName: dir.startsWith(home) ? "~" + dir.slice(home.length) : dir,
+                        icon: /\.[A-Za-z0-9]{1,5}$/.test(path) ? "text-x-generic" : "folder",
+                        path: path
+                    };
+                });
+            }
+        }
+        // La saisie a changé pendant la recherche : on relance pour le nouveau texte.
+        onExited: if (root.mode === "files" && wanted !== root.term) asyncTimer.restart()
+    }
+    property var clipAll: []
+    Process {
+        id: clipQuery
+        command: ["python3", Quickshell.shellDir + "/clip.py", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.clipAll = JSON.parse(text.split("\n")[0]);
+                } catch (e) {
+                    root.clipAll = [];
+                }
+            }
+        }
+    }
+    readonly property var clipItems: {
+        const t = term.toLowerCase();
+        return clipAll.filter(c => t === "" || c.text.toLowerCase().includes(t)).slice(0, 8).map(c => ({
+                    kind: "clip",
+                    id: "clip:" + c.i,
+                    name: c.text,
+                    genericName: "",
+                    icon: "edit-paste",
+                    index: c.i
+                }));
+    }
+
     readonly property var results: {
+        if (mode === "files")
+            return asyncItems;
+        if (mode === "clip")
+            return clipItems;
+        if (mode === "web")
+            return term === "" ? [] : [webItem(term)];
+        if (mode === "cmd")
+            return term === "" ? [] : [
+                {
+                    kind: "cmd",
+                    id: "cmd",
+                    name: term,
+                    genericName: "exécuter dans un terminal",
+                    icon: "utilities-terminal",
+                    cmd: term
+                }
+            ];
+
         const q = query.trim().toLowerCase();
         const scored = [];
         for (const a of apps) {
@@ -510,6 +653,7 @@ ShellRoot {
                 if (a.words.split(" ").some(w => w.startsWith(q)) || a.label.toLowerCase().includes(q))
                     scored.push({
                         app: {
+                            kind: "power",
                             id: "power:" + a.id,
                             name: a.label,
                             genericName: "Système · " + a.note,
@@ -521,7 +665,36 @@ ShellRoot {
             }
         }
         scored.sort((x, y) => (y.score - x.score) || x.app.name.localeCompare(y.app.name));
-        return scored.slice(0, 8).map(x => x.app);
+        let list = scored.slice(0, 8).map(x => x.app);
+        if (q !== "") {
+            const value = calc(query);
+            if (value !== null)
+                list = [
+                    {
+                        kind: "calc",
+                        id: "calc",
+                        name: "= " + value,
+                        genericName: "Entrée pour copier",
+                        icon: "accessories-calculator",
+                        value: value
+                    }
+                ].concat(list).slice(0, 8);
+            // Toujours en dernier : la recherche web du texte saisi
+            if (list.length < 8)
+                list = list.concat([webItem(query.trim())]);
+        }
+        return list;
+    }
+    function webItem(text) {
+        const isUrl = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text);
+        return {
+            kind: "web",
+            id: "web",
+            name: isUrl ? text : "Chercher « " + text + " »",
+            genericName: isUrl ? "ouvrir l'adresse" : "sur le web",
+            icon: "internet-web-browser",
+            url: isUrl ? (text.startsWith("http") ? text : "https://" + text) : "https://www.google.com/search?q=" + encodeURIComponent(text)
+        };
     }
     onResultsChanged: selected = 0
     function openLauncher() {
@@ -529,6 +702,11 @@ ShellRoot {
         selected = 0;
         popupCenter = win.width / 2;
         popup = "launcher";
+    }
+    // Lance un programme dans son propre groupe systemd. Sans cela il resterait rattaché au
+    // service de la barre, et serait fermé à chaque relance de la barre.
+    function detach(command) {
+        Quickshell.execDetached(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice"].concat(command));
     }
     function launch(app) {
         if (!app)
@@ -541,15 +719,33 @@ ShellRoot {
                 power(app.power);
             return;
         }
+        popup = "";
+        if (app.kind === "calc") {
+            Quickshell.execDetached(["wl-copy", app.value]);
+            return;
+        }
+        if (app.kind === "clip") {
+            Quickshell.execDetached(["python3", Quickshell.shellDir + "/clip.py", "set", String(app.index)]);
+            return;
+        }
+        if (app.kind === "file") {
+            detach(["xdg-open", app.path]);
+            return;
+        }
+        if (app.kind === "web") {
+            detach(["xdg-open", app.url]);
+            return;
+        }
+        if (app.kind === "cmd") {
+            detach(["kitty", "--hold", "sh", "-c", app.cmd]);
+            return;
+        }
         const counts = Object.assign({}, usage.counts);
         counts[app.id] = (counts[app.id] || 0) + 1;
         usage.counts = counts;
         usageFile.writeAdapter();
-        popup = "";
-        // L'application est lancée dans son propre groupe systemd. Sans cela elle resterait
-        // rattachée au service de la barre, et serait fermée à chaque relance de la barre.
         if (app.id)
-            Quickshell.execDetached(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "gtk-launch", app.id]);
+            detach(["gtk-launch", app.id]);
         else
             app.execute();
     }
@@ -2261,7 +2457,7 @@ ShellRoot {
                     }
                     Text {
                         anchors.right: parent.right
-                        text: root.query.trim() === "" ? root.apps.length + " APPLICATIONS" : root.results.length + (root.results.length > 1 ? " RÉSULTATS" : " RÉSULTAT")
+                        text: root.mode === "files" ? "FICHIERS" : root.mode === "clip" ? "PRESSE-PAPIERS" : root.mode === "web" ? "WEB" : root.mode === "cmd" ? "COMMANDE" : (root.query.trim() === "" ? root.apps.length + " APPLICATIONS" : root.results.length + (root.results.length > 1 ? " RÉSULTATS" : " RÉSULTAT"))
                         color: root.cream
                         opacity: 0.45
                         font.family: root.sans
@@ -2303,7 +2499,7 @@ ShellRoot {
                         Text {
                             visible: launcherInput.text === ""
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "nom d'une application"
+                            text: "application, calcul, ou f / p / w / > …"
                             color: root.cream
                             opacity: 0.35
                             font: launcherInput.font
@@ -2325,7 +2521,7 @@ ShellRoot {
                         visible: root.results.length === 0
                         height: 34
                         verticalAlignment: Text.AlignVCenter
-                        text: "Aucune application ne correspond."
+                        text: root.mode === "files" ? (root.term.length < 2 ? "Tape au moins deux lettres du nom du fichier." : "Aucun fichier trouvé.") : root.mode === "clip" ? "Rien dans le presse-papiers." : root.mode === "web" ? "Tape ta recherche." : root.mode === "cmd" ? "Tape la commande à exécuter." : "Aucune application ne correspond."
                         color: root.cream
                         opacity: 0.6
                         font.family: root.sans
@@ -2358,7 +2554,7 @@ ShellRoot {
                                 x: 12
                                 anchors.verticalCenter: parent.verticalCenter
                                 implicitSize: 22
-                                source: Quickshell.iconPath(appRow.modelData.icon, "application-x-executable")
+                                source: Quickshell.iconPath(appRow.modelData.icon || "application-x-executable", "application-x-executable")
                             }
                             Text {
                                 id: appName
@@ -2395,7 +2591,7 @@ ShellRoot {
                 }
 
                 Text {
-                    text: "↑↓ choisir     ENTRÉE lancer     ÉCHAP fermer"
+                    text: "f fichiers   p presse-papiers   w web   > commande   = calcul"
                     color: root.cream
                     opacity: 0.4
                     font.family: root.sans
