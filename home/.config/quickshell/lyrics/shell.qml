@@ -55,7 +55,7 @@ ShellRoot {
         running: cfg.compensateOutputLatency && root.playing
         onTriggered: latencyQuery.running = true
     }
-    readonly property real pos: player ? player.position + cfg.offset - (cfg.compensateOutputLatency ? outputLatency : 0) : 0
+    readonly property real pos: player ? player.position + cfg.offset + trackOffset - (cfg.compensateOutputLatency ? outputLatency : 0) : 0
     readonly property int index: {
         let i = 0;
         for (let k = 1; k < lines.length; k++) {
@@ -165,6 +165,7 @@ ShellRoot {
     Component.onCompleted: {
         shown = playing;
         titleTimer.restart();
+        computeAccent();
     }
     Timer {
         id: hideTimer
@@ -198,23 +199,93 @@ ShellRoot {
         saved.opacity = Math.max(0, Math.min(1, Math.round((level + delta) * 20) / 20));
         stateFile.writeAdapter();
     }
-    // Couleur d'accent du morceau, écrite par la barre dans ~/.cache/pochette/accent.
-    // Relue à chaque modification du fichier, et toutes les deux secondes par sécurité.
+    // Couleur d'accent du morceau, tirée de la pochette par accent.py.
     property string accentText: ""
+    Process {
+        id: accentQuery
+        property string url: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (accentQuery.url === root.artUrl)
+                    root.accentText = text.trim();
+            }
+        }
+        // La pochette a changé pendant le calcul : on relance pour la nouvelle.
+        onExited: {
+            if (url !== root.artUrl)
+                root.computeAccent();
+        }
+    }
+    function computeAccent() {
+        if (!cfg.bracketFollowsMusic || accentQuery.running)
+            return;
+        accentQuery.url = artUrl;
+        if (!artUrl) {
+            accentText = "";
+            return;
+        }
+        accentQuery.command = ["python3", Quickshell.shellDir + "/accent.py", artUrl];
+        accentQuery.running = true;
+    }
+    onArtUrlChanged: computeAccent()
+
+    // ---------- Calage par morceau ----------
+    // Certaines paroles sont mal calées à la source : la molette sur les commandes de
+    // lecture les avance ou les retarde, et la valeur est retenue pour ce morceau seul.
     FileView {
-        id: accentFile
-        path: Quickshell.env("HOME") + "/.cache/pochette/accent"
-        watchChanges: true
+        id: offsetFile
+        path: Quickshell.statePath("offsets.json")
+        blockLoading: true
         printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.accentText = text().trim()
+        onLoadFailed: writeAdapter()
+        JsonAdapter {
+            id: tuned
+            property var offsets: ({})
+        }
     }
+    readonly property real trackOffset: {
+        const v = tuned.offsets ? tuned.offsets[trackKey] : undefined;
+        return typeof v === "number" ? v : 0;
+    }
+    // Vrai un court instant après un réglage : le bandeau affiche alors la valeur.
+    property bool offsetNote: false
     Timer {
-        interval: 2000
-        repeat: true
-        running: cfg.bracketFollowsMusic
-        onTriggered: accentFile.reload()
+        id: offsetNoteTimer
+        interval: 1800
+        onTriggered: root.offsetNote = false
     }
+    function setOffset(value) {
+        if (!title)
+            return;
+        const all = Object.assign({}, tuned.offsets || {});
+        const v = Math.max(-10, Math.min(10, Math.round(value * 10) / 10));
+        if (Math.abs(v) < 0.05)
+            delete all[trackKey];
+        else
+            all[trackKey] = v;
+        tuned.offsets = all;
+        offsetFile.writeAdapter();
+        offsetNote = true;
+        offsetNoteTimer.restart();
+    }
+    function nudgeOffset(delta) {
+        setOffset(trackOffset + delta);
+    }
+    readonly property string offsetLabel: "CALAGE " + (trackOffset > 0 ? "+" : "") + trackOffset.toFixed(1).replace(".", ",") + " S"
+
+    // quickshell ipc -c lyrics call lyrics offset 0.1 | resetOffset
+    IpcHandler {
+        target: "lyrics"
+        function offset(delta: real): string {
+            root.nudgeOffset(delta);
+            return root.offsetLabel;
+        }
+        function resetOffset(): string {
+            root.setOffset(0);
+            return root.offsetLabel;
+        }
+    }
+
     readonly property color bracketTint: cfg.bracketFollowsMusic && /^#[0-9a-fA-F]{6}$/.test(accentText) ? accentText : cfg.bracketColor
 
     function glyph(code) {
@@ -456,7 +527,7 @@ ShellRoot {
                 Text {
                     visible: cfg.showHeader && text !== ""
                     width: parent.width - (cfg.showControls ? 104 : 24)
-                    text: (root.synced ? (root.artist ? root.title + "  ·  " + root.artist : root.title) : root.artist).toUpperCase()
+                    text: root.offsetNote ? root.offsetLabel : (root.synced ? (root.artist ? root.title + "  ·  " + root.artist : root.title) : root.artist).toUpperCase()
                     color: cfg.otherText
                     opacity: cfg.headerOpacity
                     font.family: root.headerFamily
@@ -641,7 +712,14 @@ ShellRoot {
                             id: ctlArea
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: {
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            // Molette : avance ou retarde les paroles de ce morceau.
+                            onWheel: wheel => root.nudgeOffset(wheel.angleDelta.y > 0 ? 0.1 : -0.1)
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton) {
+                                    root.setOffset(0);
+                                    return;
+                                }
                                 if (!root.player)
                                     return;
                                 if (ctl.modelData.act === "previous" && root.player.canGoPrevious)

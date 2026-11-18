@@ -40,7 +40,7 @@ QtObject {
     // Équerres de viseur aux quatre coins, comme sur la barre et le verrouillage.
     property bool brackets: true
     property color bracketColor: "#f0b98d"
-    // Les équerres prennent la couleur tirée de la pochette (calculée par la barre).
+    // Les équerres prennent la couleur tirée de la pochette (demande le paquet python-pillow).
     property bool bracketFollowsMusic: true
     property int bracketSize: 11
 
@@ -84,6 +84,8 @@ QtObject {
 
     // --- Comportement ---
     property real offset: 0.0               // secondes ; positif = paroles en avance
+    // Pour un seul morceau mal calé : molette sur les commandes de lecture (0,1 s par cran),
+    // clic droit pour remettre à zéro. Le réglage est retenu morceau par morceau.
     // Retranche automatiquement le retard de la sortie audio (un casque Bluetooth joue
     // le son environ 0,2 s après). La valeur est relue toutes les dix secondes.
     property bool compensateOutputLatency: true
