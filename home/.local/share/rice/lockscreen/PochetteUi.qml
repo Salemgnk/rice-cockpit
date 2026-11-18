@@ -159,15 +159,6 @@ Item {
     }
 
     // ---------- Habillage militaire : mire de visée, graduations, bandeaux ----------
-    // Groupe date-heure à la militaire : jour, heure, lettre du fuseau, mois, année (181205A NOV 26).
-    function dtg(d) {
-        const off = Math.round(-d.getTimezoneOffset() / 60);
-        const letters = "ZABCDEFGHIKLM";
-        const zone = off >= 0 ? letters[Math.min(off, 12)] : "NOPQRSTUVWXY"[Math.min(-off, 12) - 1];
-        const months = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUN", "JUL", "AOU", "SEP", "OCT", "NOV", "DEC"];
-        return ui.two(d.getDate()) + ui.two(d.getHours()) + ui.two(d.getMinutes()) + zone + " " + months[d.getMonth()] + " " + ui.two(d.getFullYear() % 100);
-    }
-
     Canvas {
         id: sight
         anchors.fill: parent
@@ -348,7 +339,7 @@ Item {
         spacing: 6 * ui.u
         Readout {
             anchors.right: parent.right
-            text: ui.dtg(ui.now)
+            text: Qt.locale("fr_FR").toString(ui.now, "ddd d MMM yyyy").toUpperCase().replace(/\./g, "")
             opacity: 0.9
         }
         Readout {

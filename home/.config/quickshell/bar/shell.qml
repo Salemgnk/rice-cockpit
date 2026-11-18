@@ -154,14 +154,6 @@ ShellRoot {
         }
     }
 
-    // Groupe date-heure à la militaire : jour, heure, lettre du fuseau, mois, année (181253A NOV 26).
-    function dtg(d) {
-        const two = n => String(n).padStart(2, "0");
-        const off = Math.round(-d.getTimezoneOffset() / 60);
-        const zone = off >= 0 ? "ZABCDEFGHIKLM"[Math.min(off, 12)] : "NOPQRSTUVWXY"[Math.min(-off, 12) - 1];
-        const months = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUN", "JUL", "AOU", "SEP", "OCT", "NOV", "DEC"];
-        return two(d.getDate()) + two(d.getHours()) + two(d.getMinutes()) + zone + " " + months[d.getMonth()] + " " + two(d.getFullYear() % 100);
-    }
     // Désignation affichée dans le bandeau de chaque panneau.
     readonly property var panelCodes: ({
             volume: "AUD-01  //  SON",
@@ -172,7 +164,7 @@ ShellRoot {
             notifications: "MSG-06  //  MESSAGES",
             system: "SYS-07  //  ÉTAT DU POSTE",
             launcher: "CMD-08  //  ENGAGEMENT",
-            power: "ALIM-09  //  ARRÊT ET VEILLE"
+            power: "ALIM-09  //  ARRÊT"
         })
 
     // Quatre équerres aux coins, comme le viseur de l'écran de verrouillage.
@@ -1239,7 +1231,7 @@ ShellRoot {
                     spacing: 10
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.dtg(clock.date)
+                        text: Qt.locale("fr_FR").toString(clock.date, "ddd d MMM").toUpperCase().replace(/\./g, "")
                         color: root.cream
                         opacity: 0.55
                         font.family: root.sans
@@ -1633,22 +1625,14 @@ ShellRoot {
                 Text {
                     x: 54
                     anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 54
+                    elide: Text.ElideRight
                     text: root.panelCodes[root.popup] || ""
                     color: root.popup === "power" ? "#ff8fa3" : root.accent
                     font.family: root.sans
                     font.pixelSize: 9
                     font.weight: Font.DemiBold
                     font.letterSpacing: 1.8
-                }
-                Text {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.dtg(clock.date)
-                    color: root.cream
-                    opacity: 0.45
-                    font.family: root.sans
-                    font.pixelSize: 9
-                    font.letterSpacing: 1.4
                 }
                 Ticks {
                     y: parent.height + 2
