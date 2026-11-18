@@ -177,6 +177,17 @@ def build_grub():
     solid(8, 8, CREAM, 34).save(os.path.join(GRUB, "select_e.png"))
     for part in ("n", "s", "ne", "nw", "se", "sw"):
         solid(4 if "w" in part else 8, 1, CREAM, 0).save(os.path.join(GRUB, f"select_{part}.png"))
+    # Cadre du terminal de GRUB (les lignes « Loading Linux… » au lancement) : au lieu du
+    # carré noir par défaut, un voile encre discret, avec un trait d'accent à gauche.
+    solid(8, 8, INK, 150).save(os.path.join(GRUB, "terminal_box_c.png"))
+    solid(4, 8, ACCENT).save(os.path.join(GRUB, "terminal_box_w.png"))
+    solid(8, 8, INK, 150).save(os.path.join(GRUB, "terminal_box_e.png"))
+    solid(8, 6, INK, 150).save(os.path.join(GRUB, "terminal_box_n.png"))
+    solid(8, 6, INK, 150).save(os.path.join(GRUB, "terminal_box_s.png"))
+    for part in ("ne", "se"):
+        solid(8, 6, INK, 150).save(os.path.join(GRUB, f"terminal_box_{part}.png"))
+    for part in ("nw", "sw"):
+        solid(4, 6, ACCENT).save(os.path.join(GRUB, f"terminal_box_{part}.png"))
 
 
 def previews():

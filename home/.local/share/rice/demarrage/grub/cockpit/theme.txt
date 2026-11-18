@@ -5,11 +5,14 @@
 title-text: ""
 desktop-image: "background.png"
 desktop-color: "#0d0b12"
+# Terminal de GRUB : c'est là que s'affichent « Loading Linux… » au lancement d'une entrée.
+# Placé sous le viseur, dans un cadre discret, au lieu du carré noir par défaut.
 terminal-font: "JetBrains Mono Regular 12"
-terminal-left: "8%"
-terminal-top: "8%"
-terminal-width: "84%"
-terminal-height: "84%"
+terminal-box: "terminal_box_*.png"
+terminal-left: "50%-390"
+terminal-top: "860"
+terminal-width: "780"
+terminal-height: "120"
 terminal-border: "0"
 
 + boot_menu {
