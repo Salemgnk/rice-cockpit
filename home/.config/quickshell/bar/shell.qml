@@ -113,6 +113,68 @@ ShellRoot {
         }
     }
 
+    // Bandes obliques de signalisation, comme sur les bandeaux du démarrage et du verrouillage.
+    component Hazard: Canvas {
+        property color tint: root.accent
+        onTintChanged: requestPaint()
+        onPaint: {
+            const c = getContext("2d");
+            c.reset();
+            c.fillStyle = Qt.rgba(tint.r, tint.g, tint.b, 0.85);
+            for (let x = -height; x < width + height; x += height * 2) {
+                c.beginPath();
+                c.moveTo(x, height);
+                c.lineTo(x + height, 0);
+                c.lineTo(x + height * 2, 0);
+                c.lineTo(x + height, height);
+                c.closePath();
+                c.fill();
+            }
+        }
+    }
+
+    // Graduations d'instrument le long d'un bord : un trait tous les 12 px, un long tous les cinq.
+    component Ticks: Canvas {
+        property bool down: true        // true = traits partant du haut, false = du bas
+        height: 6
+        onWidthChanged: requestPaint()
+        onPaint: {
+            const c = getContext("2d");
+            c.reset();
+            c.lineWidth = 1;
+            for (let i = 0; i * 12 <= width; i++) {
+                const long = i % 5 === 0;
+                const h = long ? height : height / 2;
+                c.strokeStyle = Qt.rgba(1, 0.97, 0.94, long ? 0.34 : 0.17);
+                c.beginPath();
+                c.moveTo(i * 12 + 0.5, down ? 0 : height);
+                c.lineTo(i * 12 + 0.5, down ? h : height - h);
+                c.stroke();
+            }
+        }
+    }
+
+    // Groupe date-heure à la militaire : jour, heure, lettre du fuseau, mois, année (181253A NOV 26).
+    function dtg(d) {
+        const two = n => String(n).padStart(2, "0");
+        const off = Math.round(-d.getTimezoneOffset() / 60);
+        const zone = off >= 0 ? "ZABCDEFGHIKLM"[Math.min(off, 12)] : "NOPQRSTUVWXY"[Math.min(-off, 12) - 1];
+        const months = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUN", "JUL", "AOU", "SEP", "OCT", "NOV", "DEC"];
+        return two(d.getDate()) + two(d.getHours()) + two(d.getMinutes()) + zone + " " + months[d.getMonth()] + " " + two(d.getFullYear() % 100);
+    }
+    // Désignation affichée dans le bandeau de chaque panneau.
+    readonly property var panelCodes: ({
+            volume: "AUD-01  //  SON",
+            calendar: "CAL-02  //  CALENDRIER",
+            wifi: "NET-03  //  LIAISON",
+            bluetooth: "BT-04  //  PÉRIPHÉRIQUES",
+            battery: "NRJ-05  //  ÉNERGIE",
+            notifications: "MSG-06  //  MESSAGES",
+            system: "SYS-07  //  ÉTAT DU POSTE",
+            launcher: "CMD-08  //  ENGAGEMENT",
+            power: "ALIM-09  //  ARRÊT ET VEILLE"
+        })
+
     // Quatre équerres aux coins, comme le viseur de l'écran de verrouillage.
     component Brackets: Item {
         id: br
@@ -1060,10 +1122,32 @@ ShellRoot {
 
             Brackets {}
 
+            // Bandes de signalisation aux deux extrémités, graduations le long du bord bas
+            Hazard {
+                x: 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: 30
+                height: 9
+            }
+            Hazard {
+                x: parent.width - width - 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: 30
+                height: 9
+            }
+            Ticks {
+                x: 52
+                y: parent.height - height - 1
+                width: parent.width - 104
+                height: 5
+                down: false
+                opacity: 0.8
+            }
+
             // ===== Gauche : bureaux, le bureau courant entre crochets =====
             Row {
                 anchors.left: parent.left
-                anchors.leftMargin: 10
+                anchors.leftMargin: 50
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
 
@@ -1155,7 +1239,7 @@ ShellRoot {
                     spacing: 10
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Qt.locale("fr_FR").toString(clock.date, "ddd d MMM").toUpperCase().replace(/\./g, "")
+                        text: root.dtg(clock.date)
                         color: root.cream
                         opacity: 0.55
                         font.family: root.sans
@@ -1193,7 +1277,7 @@ ShellRoot {
             // ===== Droite : zone de notification, wifi, son, batterie, musique =====
             Row {
                 anchors.right: parent.right
-                anchors.rightMargin: 6
+                anchors.rightMargin: 48
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
 
@@ -1516,7 +1600,7 @@ ShellRoot {
             y: root.popup === "launcher" ? Math.round(overlay.height * 0.2) : root.topGap + root.barHeight + 8
             readonly property Item panel: root.popup === "calendar" ? calendar : root.popup === "wifi" ? wifiPanel : root.popup === "battery" ? batteryPanel : root.popup === "bluetooth" ? btPanel : root.popup === "notifications" ? notifPanel : root.popup === "launcher" ? launcherPanel : root.popup === "power" ? powerPanel : root.popup === "system" ? systemPanel : volumePanel
             width: root.popup === "launcher" ? 600 : root.popup === "power" ? 280 : root.popup === "system" ? 400 : root.popup === "notifications" ? 360 : (root.popup === "calendar" || root.popup === "battery" ? 300 : 320)
-            height: panel.height + 36
+            height: panel.height + 58
             radius: root.panelRadius
             color: root.withAlpha(root.ink, 0.92)
             border.width: 1
@@ -1532,6 +1616,47 @@ ShellRoot {
                 strength: 0.8
             }
 
+            // Bandeau de désignation : bandes de signalisation, code du panneau, graduations
+            Item {
+                id: strip
+                z: 1
+                x: 18
+                y: 12
+                width: parent.width - 36
+                height: 18
+                Hazard {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 44
+                    height: 8
+                    tint: root.popup === "power" ? Qt.color("#ff8fa3") : root.accent
+                }
+                Text {
+                    x: 54
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.panelCodes[root.popup] || ""
+                    color: root.popup === "power" ? "#ff8fa3" : root.accent
+                    font.family: root.sans
+                    font.pixelSize: 9
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1.8
+                }
+                Text {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.dtg(clock.date)
+                    color: root.cream
+                    opacity: 0.45
+                    font.family: root.sans
+                    font.pixelSize: 9
+                    font.letterSpacing: 1.4
+                }
+                Ticks {
+                    y: parent.height + 2
+                    width: parent.width
+                    height: 5
+                }
+            }
+
             // Un clic dans le panneau ne le referme pas.
             MouseArea {
                 anchors.fill: parent
@@ -1543,7 +1668,7 @@ ShellRoot {
                 id: volumePanel
                 visible: root.popup === "volume"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 14
 
@@ -1711,7 +1836,7 @@ ShellRoot {
                 id: wifiPanel
                 visible: root.popup === "wifi"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 12
 
@@ -1919,7 +2044,7 @@ ShellRoot {
                 id: batteryPanel
                 visible: root.popup === "battery"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 14
 
@@ -2124,7 +2249,7 @@ ShellRoot {
                 id: btPanel
                 visible: root.popup === "bluetooth"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 12
 
@@ -2261,7 +2386,7 @@ ShellRoot {
                 id: notifPanel
                 visible: root.popup === "notifications"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 12
 
@@ -2435,7 +2560,7 @@ ShellRoot {
                 id: launcherPanel
                 visible: root.popup === "launcher"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 12
                 onVisibleChanged: if (visible) {
@@ -2448,7 +2573,7 @@ ShellRoot {
                     height: 14
                     Text {
                         anchors.left: parent.left
-                        text: "LANCER"
+                        text: "ENGAGER"
                         color: root.cream
                         opacity: 0.62
                         font.family: root.sans
@@ -2651,7 +2776,7 @@ ShellRoot {
                 id: systemPanel
                 visible: root.popup === "system"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 14
 
@@ -2889,7 +3014,7 @@ ShellRoot {
                 id: powerPanel
                 visible: root.popup === "power"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 10
 
@@ -2970,7 +3095,7 @@ ShellRoot {
                 id: calendar
                 visible: root.popup === "calendar"
                 x: 18
-                y: 18
+                y: 40
                 width: parent.width - 36
                 spacing: 12
 
@@ -3172,7 +3297,7 @@ ShellRoot {
 
                             Text {
                                 width: parent.width
-                                text: (bubble.modelData.appName || "").toUpperCase()
+                                text: (bubble.critical ? "PRIORITAIRE  //  " : "MSG ENTRANT  //  ") + (bubble.modelData.appName || "").toUpperCase()
                                 color: bubble.critical ? "#ff8fa3" : root.cream
                                 opacity: bubble.critical ? 1 : 0.6
                                 font.family: root.sans
