@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=Cockpit
+Description=Écran de connexion assorti à l'écran de verrouillage : horloge dans un viseur, invite façon terminal
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=cockpit
+Theme-API=2.0
+QtVersion=6

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Lanceur Pochette
+Comment=Ouvre le lanceur d'applications de la barre
+Exec=quickshell ipc -c bar call bar launcher
+Icon=system-search
+NoDisplay=true
+X-KDE-GlobalAccel-CommandShortcut=true

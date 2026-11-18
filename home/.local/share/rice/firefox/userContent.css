@@ -1,0 +1,28 @@
+/* Pages internes de Firefox (nouvel onglet, accueil) aux tons Encre. */
+@-moz-document url-prefix("about:newtab"), url-prefix("about:home"), url-prefix("about:privatebrowsing") {
+    :root,
+    body {
+        --newtab-background-color: #15121b !important;
+        --newtab-background-color-secondary: #1b1722 !important;
+        --newtab-text-primary-color: #fff8ef !important;
+        --newtab-primary-action-background: #f0b98d !important;
+        --newtab-primary-element-text-color: #15121b !important;
+        background-color: #15121b !important;
+    }
+    .search-wrapper input,
+    .search-handoff-button,
+    .top-site-outer .tile,
+    .card-outer {
+        border-radius: 4px !important;
+    }
+    .search-handoff-button,
+    .search-wrapper input {
+        font-family: "JetBrains Mono", monospace !important;
+    }
+}
+@-moz-document url("about:blank") {
+    html:not(#ublock0-epicker),
+    body:empty {
+        background-color: #15121b !important;
+    }
+}

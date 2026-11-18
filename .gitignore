@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# Couleurs réécrites à chaque morceau
+home/.config/kitty/kitty-themes/accent.conf

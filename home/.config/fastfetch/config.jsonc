@@ -1,0 +1,37 @@
+// Fastfetch — relevé « cockpit » : étiquettes en capitales, valeurs en crème, accent abricot.
+// L'ancienne configuration est dans ~/.local/share/rice-backup-2026-11-18/fastfetch-config.jsonc
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "logo": {
+        "type": "small",
+        "color": { "1": "38;2;240;185;141", "2": "38;2;255;248;239" },
+        "padding": { "top": 2, "left": 2, "right": 4 }
+    },
+    "display": {
+        "separator": "  ",
+        "color": { "keys": "38;2;168;159;176", "output": "38;2;255;248;239" },
+        "key": { "width": 12 }
+    },
+    "modules": [
+        "break",
+        { "type": "custom", "format": "\u001b[38;2;240;185;141m┌ SYSTÈME\u001b[0m" },
+        { "type": "os", "key": "│ DISTRO" },
+        { "type": "kernel", "key": "│ NOYAU" },
+        { "type": "packages", "key": "│ PAQUETS" },
+        { "type": "uptime", "key": "│ ALLUMÉ" },
+        { "type": "custom", "format": "\u001b[38;2;240;185;141m├ SESSION\u001b[0m" },
+        { "type": "de", "key": "│ BUREAU" },
+        { "type": "wm", "key": "│ FENÊTRES" },
+        { "type": "terminal", "key": "│ TERMINAL" },
+        { "type": "shell", "key": "│ SHELL" },
+        { "type": "custom", "format": "\u001b[38;2;240;185;141m├ MATÉRIEL\u001b[0m" },
+        { "type": "host", "key": "│ MACHINE" },
+        { "type": "cpu", "key": "│ CPU" },
+        { "type": "gpu", "key": "│ GPU" },
+        { "type": "memory", "key": "│ MÉMOIRE" },
+        { "type": "disk", "key": "│ DISQUE", "folders": "/" },
+        { "type": "battery", "key": "│ BATTERIE" },
+        { "type": "custom", "format": "\u001b[38;2;240;185;141m└\u001b[0m" },
+        "break"
+    ]
+}

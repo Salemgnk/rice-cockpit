@@ -1,0 +1,19 @@
+# Fichiers du rice, relatifs au dossier personnel. Un chemin par ligne ; un dossier est pris en entier.
+.config/quickshell/bar
+.config/quickshell/lyrics
+.config/kitty/kitty.conf
+.config/kitty/kitty-themes/Encre.conf
+.config/btop/themes/encre.theme
+.config/fastfetch/config.jsonc
+.config/spicetify/Themes/pochette
+.config/systemd/user/pochette-bar.service
+.config/systemd/user/pochette-lyrics.service
+.config/autostart/pochette-lockscreen-sync.desktop
+.config/autostart/kmix_autostart.desktop
+.config/autostart/restore_kmix_volumes.desktop
+.config/kwinrulesrc
+.oh-my-zsh/custom/themes/cockpit.zsh-theme
+.local/share/rice
+.local/share/color-schemes/Encre.colors
+.local/share/plasma/look-and-feel/local.cockpit.splash
+.local/share/applications/pochette-launcher.desktop

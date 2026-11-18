@@ -1,0 +1,10 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Id": "local.cockpit.splash",
+        "Name": "Cockpit",
+        "Description": "Écran de chargement assorti à l'écran de verrouillage",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

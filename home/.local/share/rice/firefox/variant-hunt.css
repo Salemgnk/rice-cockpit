@@ -1,0 +1,28 @@
+
+/* ===== Variante du profil « hunt » =====
+   Même style cockpit, mais accent rouge et marqueur HUNT dans la barre d'onglets :
+   impossible de confondre ce profil avec le profil de tous les jours. */
+:root {
+    --pk-accent: #ff8fa3;
+    --color-accent-primary-hover: #ffabb9 !important;
+    --color-accent-primary-active: #ffabb9 !important;
+}
+#TabsToolbar .titlebar-spacer[type="pre-tabs"],
+#TabsToolbar > .toolbar-items::before {
+    content: none;
+}
+#TabsToolbar::before {
+    content: "● HUNT";
+    display: flex;
+    align-items: center;
+    padding: 0 12px 0 14px;
+    color: #ff8fa3;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    white-space: nowrap;
+}
+#navigator-toolbox {
+    border-bottom-color: rgba(255, 143, 163, 0.45) !important;
+}

@@ -1,0 +1,178 @@
+/* Firefox — style cockpit, tons Encre.
+   Interface en encre, accent abricot, angles nets ; l'adresse et les onglets
+   parlent en chasse fixe, comme la barre du système.
+   Fichier maître : ~/.local/share/rice/firefox/ — relancer installer-firefox.sh après modification. */
+
+:root {
+    --pk-ink: #15121b;
+    --pk-ink-deep: #0f0d14;
+    --pk-panel: #1b1722;
+    --pk-raise: #2a2334;
+    --pk-cream: #fff8ef;
+    --pk-muted: #a89fb0;
+    --pk-accent: #f0b98d;
+    --pk-edge: rgba(255, 248, 239, 0.09);
+    --pk-mono: "JetBrains Mono", "JetBrainsMono Nerd Font", monospace;
+
+    /* Couleurs de l'interface */
+    --lwt-accent-color: var(--pk-ink-deep) !important;
+    --lwt-accent-color-inactive: var(--pk-ink-deep) !important;
+    --lwt-text-color: var(--pk-cream) !important;
+    --toolbox-bgcolor: var(--pk-ink-deep) !important;
+    --toolbox-bgcolor-inactive: var(--pk-ink-deep) !important;
+    --toolbox-textcolor: var(--pk-cream) !important;
+    --toolbox-textcolor-inactive: var(--pk-muted) !important;
+    --toolbar-bgcolor: var(--pk-ink) !important;
+    --toolbar-color: var(--pk-cream) !important;
+    --toolbarbutton-icon-fill: var(--pk-cream) !important;
+    --toolbarbutton-hover-background: rgba(255, 248, 239, 0.08) !important;
+    --toolbarbutton-active-background: rgba(255, 248, 239, 0.14) !important;
+    --tab-selected-bgcolor: var(--pk-ink) !important;
+    --tab-selected-textcolor: var(--pk-cream) !important;
+    --tab-hover-background-color: rgba(255, 248, 239, 0.06) !important;
+    --tabs-navbar-separator-color: transparent !important;
+    --chrome-content-separator-color: var(--pk-edge) !important;
+    --toolbar-field-background-color: var(--pk-panel) !important;
+    --toolbar-field-color: var(--pk-cream) !important;
+    --toolbar-field-border-color: var(--pk-edge) !important;
+    --toolbar-field-focus-background-color: var(--pk-panel) !important;
+    --toolbar-field-focus-color: var(--pk-cream) !important;
+    --toolbar-field-focus-border-color: var(--pk-accent) !important;
+    --focus-outline-color: var(--pk-accent) !important;
+    --urlbar-box-bgcolor: var(--pk-raise) !important;
+    --urlbar-box-text-color: var(--pk-cream) !important;
+    --urlbarView-highlight-background: var(--pk-accent) !important;
+    --urlbarView-highlight-color: var(--pk-ink) !important;
+    --urlbarView-hover-background: rgba(255, 248, 239, 0.07) !important;
+    --urlbarView-action-color: var(--pk-muted) !important;
+    --urlbar-popup-url-color: var(--pk-accent) !important;
+    --arrowpanel-background: var(--pk-panel) !important;
+    --arrowpanel-color: var(--pk-cream) !important;
+    --arrowpanel-border-color: var(--pk-edge) !important;
+    --panel-item-hover-bgcolor: rgba(255, 248, 239, 0.08) !important;
+    --panel-separator-color: var(--pk-edge) !important;
+    --sidebar-background-color: var(--pk-ink) !important;
+    --sidebar-text-color: var(--pk-cream) !important;
+    --sidebar-border-color: var(--pk-edge) !important;
+    --link-color: var(--pk-accent) !important;
+    --attention-dot-color: var(--pk-accent) !important;
+    --tab-loading-fill: var(--pk-accent) !important;
+    --color-accent-primary: var(--pk-accent) !important;
+    --color-accent-primary-hover: #f6cfae !important;
+    --color-accent-primary-active: #f6cfae !important;
+    --button-text-color-primary: var(--pk-ink) !important;
+
+    /* Angles nets */
+    --tab-border-radius: 3px !important;
+    --toolbarbutton-border-radius: 3px !important;
+    --toolbarbutton-inner-border-radius: 3px !important;
+    --arrowpanel-border-radius: 5px !important;
+    --arrowpanel-menuitem-border-radius: 3px !important;
+    --urlbar-icon-border-radius: 3px !important;
+    --border-radius-small: 3px !important;
+    --border-radius-medium: 4px !important;
+}
+
+/* ---------- Bandeau du haut ---------- */
+#navigator-toolbox {
+    background: var(--pk-ink-deep) !important;
+    border-bottom: 1px solid var(--pk-edge) !important;
+}
+#nav-bar,
+#PersonalToolbar {
+    background: var(--pk-ink) !important;
+}
+
+/* ---------- Onglets : plats, étiquettes en chasse fixe, trait abricot sur l'onglet actif ---------- */
+.tabbrowser-tab .tab-label {
+    font-family: var(--pk-mono) !important;
+    font-size: 11.5px !important;
+    letter-spacing: 0.01em;
+}
+.tabbrowser-tab:not([selected]) .tab-label {
+    color: var(--pk-muted) !important;
+}
+.tab-background {
+    border-radius: 3px 3px 0 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    margin-block: 4px 0 !important;
+}
+.tabbrowser-tab[selected] .tab-background,
+.tabbrowser-tab[visuallyselected] .tab-background {
+    background: var(--pk-ink) !important;
+    /* trait d'accent en haut + équerres aux deux coins supérieurs */
+    background-image:
+        linear-gradient(var(--pk-accent), var(--pk-accent)),
+        linear-gradient(var(--pk-accent), var(--pk-accent)),
+        linear-gradient(var(--pk-accent), var(--pk-accent)) !important;
+    background-size: 100% 1px, 1px 9px, 1px 9px !important;
+    background-position: top left, top left, top right !important;
+    background-repeat: no-repeat !important;
+}
+#tabbrowser-tabs {
+    --tab-min-height: 32px !important;
+}
+#TabsToolbar {
+    background: var(--pk-ink-deep) !important;
+}
+
+/* ---------- Barre d'adresse : rectangle net, adresse en chasse fixe ---------- */
+#urlbar-background,
+.urlbar-background,
+#searchbar {
+    border-radius: 3px !important;
+    border: 1px solid var(--pk-edge) !important;
+    background: var(--pk-panel) !important;
+    box-shadow: none !important;
+}
+#urlbar[focused] > #urlbar-background,
+#urlbar[focused] .urlbar-background,
+#urlbar[breakout-extend] .urlbar-background {
+    border-color: var(--pk-accent) !important;
+    box-shadow: none !important;
+}
+#urlbar-input,
+.urlbar-input,
+.urlbarView-url,
+.searchbar-textbox {
+    font-family: var(--pk-mono) !important;
+    font-size: 12.5px !important;
+}
+.urlbarView-row[selected] .urlbarView-url {
+    color: var(--pk-ink) !important;
+}
+
+/* ---------- Marque-pages ---------- */
+#PersonalToolbar .bookmark-item {
+    border-radius: 3px !important;
+}
+#PersonalToolbar .toolbarbutton-text {
+    font-family: var(--pk-mono) !important;
+    font-size: 11px !important;
+    color: var(--pk-muted) !important;
+}
+#PersonalToolbar .bookmark-item:hover .toolbarbutton-text {
+    color: var(--pk-cream) !important;
+}
+
+/* ---------- Menus et panneaux ---------- */
+menupopup,
+panel {
+    --panel-background: var(--pk-panel) !important;
+    --panel-color: var(--pk-cream) !important;
+    --panel-border-color: var(--pk-edge) !important;
+    --panel-border-radius: 5px !important;
+    --menuitem-hover-background-color: rgba(255, 248, 239, 0.10) !important;
+}
+
+/* ---------- Barre latérale et recherche dans la page ---------- */
+#sidebar-box,
+#sidebar-main,
+findbar {
+    background: var(--pk-ink) !important;
+    color: var(--pk-cream) !important;
+}
+findbar {
+    border-top: 1px solid var(--pk-edge) !important;
+}

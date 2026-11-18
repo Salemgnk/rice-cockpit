@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Récupère les paroles synchronisées (format LRC) d'un morceau sur LRCLIB.
+
+Usage : fetch_lyrics.py TITRE ARTISTE [ALBUM] [DURÉE_EN_SECONDES]
+Écrit le LRC sur la sortie standard, ou rien si aucune parole synchronisée.
+Les résultats sont gardés dans ~/.cache/lyrics-box/.
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+API = "https://lrclib.net/api"
+CACHE = os.path.join(
+    os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "lyrics-box"
+)
+MISS_TTL = 24 * 3600  # on retente au bout d'un jour quand rien n'a été trouvé
+TIMEOUT = 10
+
+
+def http_json(path, params):
+    url = f"{API}/{path}?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(url, headers={"User-Agent": "lyrics-box/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def clean_title(title):
+    """Retire les suffixes du genre « - Remastered 2011 » ou « (feat. X) »."""
+    t = re.sub(r"\s+-\s+.*$", "", title)
+    t = re.sub(r"\s*[\(\[][^\)\]]*(feat|with|remaster|version|edit|live|mono|stereo)[^\)\]]*[\)\]]", "", t, flags=re.I)
+    return t.strip() or title
+
+
+def best_match(results, duration):
+    synced = [r for r in results or [] if r.get("syncedLyrics")]
+    if not synced:
+        return None
+    if duration > 0:
+        synced.sort(key=lambda r: abs((r.get("duration") or 0) - duration))
+        if abs((synced[0].get("duration") or 0) - duration) > 8:
+            return None
+    return synced[0]
+
+
+def lookup(title, artist, album, duration):
+    if duration > 0:
+        params = {"track_name": title, "artist_name": artist, "duration": round(duration)}
+        if album:
+            params["album_name"] = album
+        hit = http_json("get", params)
+        if hit and hit.get("syncedLyrics"):
+            return hit["syncedLyrics"]
+    for t in dict.fromkeys([title, clean_title(title)]):
+        hit = best_match(http_json("search", {"track_name": t, "artist_name": artist}), duration)
+        if hit:
+            return hit["syncedLyrics"]
+    return ""
+
+
+def main():
+    args = sys.argv[1:] + [""] * 4
+    title, artist, album = args[0].strip(), args[1].strip(), args[2].strip()
+    try:
+        duration = float(args[3] or 0)
+    except ValueError:
+        duration = 0.0
+    if not title:
+        return 0
+
+    key = hashlib.sha1(f"{title}\n{artist}".lower().encode()).hexdigest()
+    path = os.path.join(CACHE, key + ".lrc")
+    if os.path.exists(path):
+        size = os.path.getsize(path)
+        if size > 0 or time.time() - os.path.getmtime(path) < MISS_TTL:
+            with open(path, encoding="utf-8") as f:
+                sys.stdout.write(f.read())
+            return 0
+
+    try:
+        lrc = lookup(title, artist, album, duration)
+    except Exception as e:  # réseau coupé, etc. : on ne met rien en cache
+        print(f"lyrics-box: {e}", file=sys.stderr)
+        return 1
+
+    os.makedirs(CACHE, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(lrc)
+    sys.stdout.write(lrc)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

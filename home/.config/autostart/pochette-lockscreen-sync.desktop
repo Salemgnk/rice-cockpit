@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Écran de verrouillage Pochette (mise à jour des liens)
+Exec=/home/scorpi777/.local/share/rice/sync-shell.sh
+NoDisplay=true
+X-KDE-autostart-phase=1

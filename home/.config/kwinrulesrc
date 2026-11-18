@@ -1,0 +1,35 @@
+[General]
+count=4
+rules=pochette-firefox,pochette-chrome,pochette-vesktop,pochette-spotify
+
+[pochette-firefox]
+Description=Firefox sur le bureau 1
+desktops=f6854256-9d3f-4064-a3c0-9b6fd6f701bc
+desktopsrule=3
+types=1
+wmclass=firefox
+wmclassmatch=2
+
+[pochette-chrome]
+Description=Chrome sur le bureau 2
+desktops=2a8b7d12-5dea-4180-91a1-6b5d0651f104
+desktopsrule=3
+types=1
+wmclass=google-chrome
+wmclassmatch=2
+
+[pochette-vesktop]
+Description=Vesktop sur le bureau 3
+desktops=9bd9efa0-8a37-4546-a94b-fbba53298cef
+desktopsrule=3
+types=1
+wmclass=vesktop
+wmclassmatch=2
+
+[pochette-spotify]
+Description=Spotify sur le bureau 6
+desktops=6951c047-fc62-4ac7-9b54-32bb797f4f7b
+desktopsrule=3
+types=1
+wmclass=spotify
+wmclassmatch=2

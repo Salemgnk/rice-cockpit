@@ -1,0 +1,196 @@
+/* Pochette, version cockpit — Spotify porte les couleurs du morceau en cours.
+   Fond : la pochette, floutée, derrière toute l'application.
+   La machine parle en chasse fixe (titres, relevés) ; seul le morceau en cours
+   reste en Fraunces italique. Panneaux à angles nets, équerres de viseur. */
+
+:root {
+    --pochette-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+    --pochette-mono: "JetBrains Mono", "JetBrainsMono Nerd Font", monospace;
+    --pochette-bracket: rgba(var(--spice-rgb-button), 0.85);
+    --pochette-panel: rgba(21, 18, 27, 0.60);
+    --pochette-edge: rgba(255, 248, 239, 0.09);
+    --pochette-radius: 5px;
+    --pochette-cover: none;
+}
+
+/* ---------- Fond : la pochette floutée ---------- */
+.Root__top-container {
+    position: relative;
+    isolation: isolate;
+    background: #15121b !important;
+}
+.Root__top-container::before {
+    content: "";
+    position: absolute;
+    inset: -80px;
+    z-index: -1;
+    background-image: linear-gradient(rgba(12, 10, 16, 0.42), rgba(12, 10, 16, 0.66)), var(--pochette-cover);
+    background-size: cover;
+    background-position: center;
+    filter: blur(70px) saturate(1.45);
+    transition: background-image 0.8s ease;
+    pointer-events: none;
+}
+
+/* ---------- Panneaux : verre sombre, liseré crème ---------- */
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar > *,
+.Root__nav-bar > * {
+    background: transparent !important;
+}
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar {
+    background: var(--pochette-panel) !important;
+    border: 1px solid var(--pochette-edge);
+    border-radius: var(--pochette-radius) !important;
+    overflow: hidden;
+}
+.Root__globalNav,
+.Root__now-playing-bar,
+.Root__now-playing-bar > *,
+.main-nowPlayingBar-container {
+    background: transparent !important;
+    border: 0 !important;
+}
+
+/* Les dégradés propres à chaque page laissent la place à la pochette. */
+.main-entityHeader-backgroundColor,
+.main-entityHeader-overlay,
+.main-actionBarBackground-background,
+.main-home-homeHeader,
+.main-topBar-background,
+.main-topBar-overlay,
+.main-yourLibraryX-libraryContainer,
+.main-yourLibraryX-entryPoints,
+.main-nowPlayingView-nowPlayingGrid,
+.main-view-container,
+.main-view-container__scroll-node-child,
+.under-main-view + div,
+.main-home-filterChipsSection {
+    background: transparent !important;
+    background-image: none !important;
+}
+
+/* ---------- Typographie ---------- */
+:root,
+.encore-dark-theme,
+.encore-base-set {
+    --encore-title-font-stack: var(--pochette-mono);
+}
+.encore-text-title-large,
+.encore-text-title-medium,
+.encore-text-title-small,
+.encore-text-headline-large,
+.encore-text-headline-medium,
+.main-entityHeader-title,
+.main-entityHeader-title h1,
+.main-shelf-title,
+h1, h2 {
+    font-family: var(--pochette-mono) !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.02em;
+}
+/* Le morceau en cours : seul texte en Fraunces italique, comme la ligne chantée. */
+.main-nowPlayingView-contextItemInfo .encore-text-title-medium,
+.Root__now-playing-bar .main-trackInfo-name,
+.Root__now-playing-bar .main-trackInfo-name a {
+    font-family: var(--pochette-serif) !important;
+    font-variation-settings: "SOFT" 60, "opsz" 36;
+    font-style: italic;
+    font-weight: 560 !important;
+    letter-spacing: 0;
+}
+
+/* Équerres de viseur aux coins des trois panneaux. */
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar {
+    position: relative;
+}
+.Root__nav-bar::after,
+.Root__main-view::after,
+.Root__right-sidebar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    --b: var(--pochette-bracket);
+    background:
+        linear-gradient(var(--b), var(--b)) top left / 14px 1px no-repeat,
+        linear-gradient(var(--b), var(--b)) top left / 1px 14px no-repeat,
+        linear-gradient(var(--b), var(--b)) top right / 14px 1px no-repeat,
+        linear-gradient(var(--b), var(--b)) top right / 1px 14px no-repeat,
+        linear-gradient(var(--b), var(--b)) bottom left / 14px 1px no-repeat,
+        linear-gradient(var(--b), var(--b)) bottom left / 1px 14px no-repeat,
+        linear-gradient(var(--b), var(--b)) bottom right / 14px 1px no-repeat,
+        linear-gradient(var(--b), var(--b)) bottom right / 1px 14px no-repeat;
+}
+
+/* Petits textes d'interface : étiquettes en chasse fixe. */
+.encore-text-marginal,
+.encore-text-marginal-bold,
+.encore-text-marginal-small,
+.encore-text-marginal-small-bold,
+.playback-bar__progress-time-elapsed,
+.main-playbackBarRemainingTime-container,
+.main-trackList-trackListHeaderRow {
+    font-family: var(--pochette-mono) !important;
+    letter-spacing: 0.02em;
+}
+.Root__now-playing-bar .main-trackInfo-name {
+    font-size: 15px;
+}
+
+/* ---------- Détails ---------- */
+/* Pochettes et cartes : coins doux, comme la boîte. */
+.main-card-card,
+.main-card-card::after {
+    border-radius: 4px !important;
+    background: transparent;
+}
+.main-card-card:hover,
+.main-card-card:focus-within {
+    background: rgba(255, 248, 239, 0.06) !important;
+}
+.main-card-imageContainer img,
+.main-card-imageContainer > div,
+.main-nowPlayingWidget-coverArt .cover-art,
+.main-nowPlayingWidget-coverArt img,
+.main-entityHeader-image,
+.main-nowPlayingView-coverArt,
+.main-nowPlayingView-coverArt img {
+    border-radius: 3px !important;
+}
+/* Lignes de titres : survol et sélection en voile crème. */
+.main-trackList-trackListRow:hover,
+.main-trackList-trackListRow:focus-within {
+    background: rgba(255, 248, 239, 0.07) !important;
+}
+.main-trackList-trackListRow.main-trackList-selected,
+.main-trackList-trackListRow.main-trackList-selected:hover {
+    background: rgba(255, 248, 239, 0.13) !important;
+}
+/* Champ de recherche et puces de filtre : verre, pas d'aplat. */
+.main-globalNav-searchInputContainer input,
+.main-globalNav-searchInputContainer form {
+    background: rgba(255, 248, 239, 0.07) !important;
+    border-radius: 4px !important;
+}
+/* Barre de progression : la couleur de la pochette, toujours visible. */
+.playback-progressbar .x-progressBar-fillColor,
+.x-progressBar-fillColor {
+    background-color: var(--spice-button) !important;
+}
+.x-progressBar-progressBarBg > div:first-child,
+.x-progressBar-progressBarBg {
+    --bg-color: rgba(255, 248, 239, 0.18);
+}
+/* Barres de défilement discrètes. */
+.os-scrollbar-handle,
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 248, 239, 0.18) !important;
+    border-radius: 999px;
+}
