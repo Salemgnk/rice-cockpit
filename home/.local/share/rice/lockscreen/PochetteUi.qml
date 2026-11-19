@@ -22,6 +22,8 @@ Item {
     // ---------- État ----------
     // "idle" = attend le mot de passe, "busy" = vérification, "denied" = refusé
     property string phase: "idle"
+    property bool lost: false           // la dernière vérification n'a jamais reçu de réponse
+    property bool resent: false         // le mot de passe a déjà été renvoyé une fois
     property bool noPassword: false     // session déverrouillable sans mot de passe
     property date now: new Date()
     property int lockedFor: 0           // secondes depuis le verrouillage
@@ -37,7 +39,20 @@ Item {
         if (phase !== "idle" || input.text === "")
             return;
         phase = "busy";
+        lost = false;
+        resent = false;
         authenticator.respond(input.text);
+        watchdog.restart();
+    }
+    // Revient à la saisie, quoi qu'il arrive : on ne reste jamais coincé sur « VÉRIFICATION… ».
+    function reset(wasLost) {
+        watchdog.stop();
+        resend.stop();
+        input.text = "";
+        lost = wasLost;
+        phase = "idle";
+        authenticator.startAuthenticating();
+        wake();
     }
     function wake() {
         if (Window.window)
@@ -61,11 +76,15 @@ Item {
         function onFailed(kind) {
             if (kind != 0)      // lecteur d'empreinte et autres méthodes sans saisie
                 return;
+            watchdog.stop();
+            resend.stop();
             ui.phase = "denied";
             shake.start();
             retry.restart();
         }
         function onSucceeded() {
+            watchdog.stop();
+            resend.stop();
             if (authenticator.hadPrompt)
                 Qt.quit();
             else
@@ -73,6 +92,34 @@ Item {
         }
         function onPromptForSecretChanged() {
             ui.wake();
+        }
+    }
+    // Garde-fou : après une sortie de veille, il arrive que KDE n'attende plus de réponse et que le mot de passe
+    // parte dans le vide (ni succès ni refus). Sans réponse au bout de 5 s, on relance la vérification et on
+    // renvoie le mot de passe une fois ; si rien ne revient encore, on rend la main pour une nouvelle saisie.
+    Timer {
+        id: watchdog
+        interval: 5000
+        onTriggered: {
+            if (ui.phase !== "busy")
+                return;
+            if (ui.resent) {
+                ui.reset(true);
+                return;
+            }
+            ui.resent = true;
+            authenticator.startAuthenticating();
+            resend.restart();
+        }
+    }
+    Timer {
+        id: resend
+        interval: 1200          // le temps que KDE repose sa question
+        onTriggered: {
+            if (ui.phase !== "busy")
+                return;
+            authenticator.respond(input.text);
+            watchdog.restart();
         }
     }
     // KDE impose un délai après un échec ; on relance ensuite une nouvelle tentative.
@@ -566,6 +613,7 @@ Item {
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                 onAccepted: ui.submit()
                 Keys.onEscapePressed: text = ""
+                onTextEdited: ui.lost = false
             }
         }
 
@@ -577,7 +625,7 @@ Item {
         }
 
         Text {
-            text: ui.phase === "denied" ? "ACCÈS REFUSÉ" : ui.phase === "busy" ? "VÉRIFICATION…" : capsLock.locked ? "VERROUILLAGE DES MAJUSCULES ACTIVÉ" : ui.noPassword ? "APPUIE SUR ENTRÉE" : "AUTHENTIFICATION REQUISE"
+            text: ui.phase === "denied" ? "ACCÈS REFUSÉ" : ui.phase === "busy" ? "VÉRIFICATION…" : ui.lost ? "PAS DE RÉPONSE — RETAPE TON MOT DE PASSE" : capsLock.locked ? "VERROUILLAGE DES MAJUSCULES ACTIVÉ" : ui.noPassword ? "APPUIE SUR ENTRÉE" : "AUTHENTIFICATION REQUISE"
             color: ui.phase === "denied" ? ui.alert : capsLock.locked && ui.phase === "idle" ? ui.accent : ui.cream
             opacity: ui.phase === "denied" || capsLock.locked ? 1 : 0.55
             font.family: ui.mono
@@ -586,6 +634,11 @@ Item {
         }
     }
 
+    // Échap pendant une vérification qui traîne : retour immédiat à la saisie (le champ, désactivé, ne reçoit rien).
+    Keys.onEscapePressed: {
+        if (ui.phase === "busy")
+            ui.reset(false);
+    }
     // Entrée valide aussi quand la session n'a pas de mot de passe.
     Keys.onReturnPressed: ui.submit()
     Keys.onEnterPressed: ui.submit()
