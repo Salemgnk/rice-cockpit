@@ -24,6 +24,13 @@ Item {
     property string phase: "idle"
     property bool lost: false           // la dernière vérification n'a jamais reçu de réponse
     property bool resent: false         // le mot de passe a déjà été renvoyé une fois
+    // La vérification de KDE (PAM) n'est ouverte qu'à la première frappe ou au premier clic, comme sur l'écran
+    // d'origine. L'ouvrir dès le verrouillage la laissait en attente pendant la veille : KDE l'interrompt au
+    // réveil, ce que le système compte comme un mot de passe faux (trois de suite = compte bloqué dix minutes).
+    property bool engaged: false        // une vérification a été ouverte pour cette saisie
+    property bool prompted: false       // KDE attend le mot de passe
+    property bool queued: false         // mot de passe validé avant que KDE ne soit prêt
+    property double tick: Date.now()
     property bool noPassword: false     // session déverrouillable sans mot de passe
     property date now: new Date()
     property int lockedFor: 0           // secondes depuis le verrouillage
@@ -41,8 +48,27 @@ Item {
         phase = "busy";
         lost = false;
         resent = false;
+        if (prompted) {
+            send();
+        } else {                // KDE n'attend rien (réveil, premier essai très rapide) : on ouvre, puis on répond
+            queued = true;
+            authenticator.startAuthenticating();
+            resend.restart();
+        }
+    }
+    function send() {
+        queued = false;
+        prompted = false;
+        resend.stop();
         authenticator.respond(input.text);
         watchdog.restart();
+    }
+    // Première frappe ou premier clic : on ouvre la vérification.
+    function engage() {
+        if (engaged || phase !== "idle")
+            return;
+        engaged = true;
+        authenticator.startAuthenticating();
     }
     // Revient à la saisie, quoi qu'il arrive : on ne reste jamais coincé sur « VÉRIFICATION… ».
     function reset(wasLost) {
@@ -50,7 +76,10 @@ Item {
         resend.stop();
         input.text = "";
         lost = wasLost;
+        queued = false;
+        prompted = false;
         phase = "idle";
+        engaged = true;
         authenticator.startAuthenticating();
         wake();
     }
@@ -67,6 +96,13 @@ Item {
         onTriggered: {
             ui.now = new Date();
             ui.lockedFor += 1;
+            // Saut d'horloge = sortie de veille : KDE a pu interrompre la vérification, on ne suppose plus rien.
+            const t = Date.now();
+            if (t - ui.tick > 5000 && ui.phase === "idle") {
+                ui.prompted = false;
+                ui.engaged = false;
+            }
+            ui.tick = t;
         }
     }
 
@@ -78,6 +114,8 @@ Item {
                 return;
             watchdog.stop();
             resend.stop();
+            ui.queued = false;
+            ui.prompted = false;
             ui.phase = "denied";
             shake.start();
             retry.restart();
@@ -91,6 +129,9 @@ Item {
                 ui.noPassword = true;
         }
         function onPromptForSecretChanged() {
+            ui.prompted = true;
+            if (ui.phase === "busy" && ui.queued)
+                ui.send();
             ui.wake();
         }
     }
@@ -108,6 +149,7 @@ Item {
                 return;
             }
             ui.resent = true;
+            ui.queued = true;
             authenticator.startAuthenticating();
             resend.restart();
         }
@@ -118,8 +160,7 @@ Item {
         onTriggered: {
             if (ui.phase !== "busy")
                 return;
-            authenticator.respond(input.text);
-            watchdog.restart();
+            ui.send();          // pas de nouvelle question : celle d'avant est sans doute encore ouverte
         }
     }
     // KDE impose un délai après un échec ; on relance ensuite une nouvelle tentative.
@@ -129,6 +170,7 @@ Item {
         onTriggered: {
             input.text = "";
             ui.phase = "idle";
+            ui.engaged = true;
             authenticator.startAuthenticating();
             ui.wake();
         }
@@ -139,14 +181,11 @@ Item {
             input.text = "";
         }
         function onViewVisibleChanged() {
-            if (root.viewVisible) {
-                authenticator.startAuthenticating();
+            if (root.viewVisible)
                 ui.wake();
-            }
         }
     }
     Component.onCompleted: {
-        authenticator.startAuthenticating();
         wake();
     }
 
@@ -157,11 +196,11 @@ Item {
 
     // Toute frappe ou tout clic ramène la saisie dans le champ du mot de passe.
     focus: true
-    Keys.onPressed: event => ui.wake()
+    Keys.onPressed: event => { ui.engage(); ui.wake(); }
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        onPressed: ui.wake()
+        onPressed: { ui.engage(); ui.wake(); }
     }
 
     // ---------- Fond ----------
@@ -613,7 +652,7 @@ Item {
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                 onAccepted: ui.submit()
                 Keys.onEscapePressed: text = ""
-                onTextEdited: ui.lost = false
+                onTextEdited: { ui.lost = false; ui.engage(); }
             }
         }
 
