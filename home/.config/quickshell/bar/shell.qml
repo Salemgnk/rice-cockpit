@@ -974,6 +974,43 @@ ShellRoot {
         wifiRun(["radio", "wifi", wifiOn ? "off" : "on"], "");
     }
 
+    // ---------- VPN (tunnel WireGuard vers le VPS) ----------
+    readonly property string vpnName: "pc"   // nom de la connexion NetworkManager
+    property bool vpnOn: false
+    property bool vpnBusy: false
+
+    function refreshVpn() {
+        vpnQuery.running = true;
+    }
+    Process {
+        id: vpnQuery
+        command: ["nmcli", "-t", "-f", "NAME", "connection", "show", "--active"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: root.vpnOn = text.split("\n").includes(root.vpnName)
+        }
+    }
+    Timer {
+        interval: 10000
+        repeat: true
+        running: true
+        onTriggered: root.refreshVpn()
+    }
+    Process {
+        id: vpnAction
+        onExited: {
+            root.vpnBusy = false;
+            root.refreshVpn();
+        }
+    }
+    function vpnToggle() {
+        if (vpnBusy)
+            return;
+        vpnBusy = true;
+        vpnAction.command = ["nmcli", "connection", vpnOn ? "down" : "up", vpnName];
+        vpnAction.running = true;
+    }
+
     // ---------- Horloge et calendrier ----------
     SystemClock {
         id: clock
@@ -1268,10 +1305,24 @@ ShellRoot {
 
             // ===== Droite : zone de notification, wifi, son, batterie, musique =====
             Row {
+                id: rightGroup
                 anchors.right: parent.right
                 anchors.rightMargin: 48
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
+
+                // Le groupe de droite ne doit jamais venir sur l'horloge, qui est au centre.
+                // Tout y est de largeur fixe sauf le titre du morceau : c'est lui qui cède
+                // la place quand un relevé ou une icône s'ajoute.
+                readonly property real fixedWidth: {
+                    let w = 0;
+                    for (const c of children) {
+                        if (c !== music && c.visible)
+                            w += c.width + spacing;
+                    }
+                    return w;
+                }
+                readonly property real musicRoom: parent.width / 2 - clockButton.width / 2 - 14 - anchors.rightMargin - fixedWidth
 
                 // --- Zone de notification ---
                 Row {
@@ -1386,6 +1437,33 @@ ShellRoot {
                     }
                 }
 
+                // --- VPN : clic = couper ou relancer le tunnel vers le VPS ---
+                Item {
+                    id: vpnButton
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: vpnRow.width + 16
+                    height: root.barHeight - 8
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: root.cream
+                        opacity: vpnHover.containsMouse ? 0.07 : 0
+                    }
+                    Readout {
+                        id: vpnRow
+                        anchors.centerIn: parent
+                        label: "VPN"
+                        value: root.vpnBusy ? "..." : (root.vpnOn ? "ON" : "OFF")
+                        valueColor: root.vpnBusy ? root.cream : (root.vpnOn ? root.accent : root.muted)
+                    }
+                    MouseArea {
+                        id: vpnHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.vpnToggle()
+                    }
+                }
+
                 // --- Bluetooth : clic = appareils ---
                 Item {
                     id: btButton
@@ -1480,9 +1558,10 @@ ShellRoot {
                 // --- Musique : la pastille porte la pochette, comme la boîte à paroles ---
                 Item {
                     id: music
-                    visible: root.player !== null && (root.player.trackTitle || "") !== ""
+                    // Sous 80 px il ne resterait que des points de suspension : on le retire.
+                    visible: root.player !== null && (root.player.trackTitle || "") !== "" && rightGroup.musicRoom >= 80
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(300, label.implicitWidth + 30)
+                    width: Math.max(0, Math.min(300, label.implicitWidth + 30, rightGroup.musicRoom))
                     height: root.barHeight - 10
 
                     Rectangle {
@@ -1493,7 +1572,7 @@ ShellRoot {
                     Text {
                         id: label
                         anchors.centerIn: parent
-                        width: Math.min(implicitWidth, 270)
+                        width: Math.min(implicitWidth, Math.max(0, music.width - 30))
                         text: root.player ? (root.player.trackTitle + (root.player.trackArtist ? "  —  " + root.player.trackArtist : "")) : ""
                         color: root.cream
                         opacity: root.player && root.player.isPlaying ? 1 : 0.6
