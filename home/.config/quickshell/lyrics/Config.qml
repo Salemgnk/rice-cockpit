@@ -12,6 +12,7 @@ QtObject {
     // Sert tant que la boîte n'a pas été déplacée à la souris (poignée en haut à droite).
     // Molette sur la poignée : opacité de la boîte.
     // Pour revenir à cet emplacement : double-clic sur la poignée.
+    // Clic du milieu sur la poignée : mode compact (la ligne chantée seule).
     // "bottom-right", "bottom-left", "top-right", "top-left", "bottom", "top"
     property string position: "bottom-right"
     property int marginX: 24

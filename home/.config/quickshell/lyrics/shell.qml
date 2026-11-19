@@ -233,7 +233,7 @@ ShellRoot {
     property bool shown: false
     // Sans paroles synchronisées, le titre s'affiche un moment puis la boîte s'efface.
     property bool titleExpired: false
-    readonly property bool boxVisible: shown && lines.length > 0 && (timed || !titleExpired || cfg.noLyricsDelay <= 0)
+    readonly property bool boxVisible: shown && !saved.hidden && lines.length > 0 && (timed || !titleExpired || cfg.noLyricsDelay <= 0)
 
     onPlayingChanged: {
         arm();
@@ -277,6 +277,8 @@ ShellRoot {
             property real x: -1
             property real y: -1
             property real opacity: -1   // -1 = valeur de Config.qml
+            property bool compact: false    // une seule ligne : celle qui est chantée
+            property bool hidden: false     // boîte masquée à la demande
         }
     }
 
@@ -393,9 +395,37 @@ ShellRoot {
         }
     }
 
-    // quickshell ipc -c lyrics call lyrics offset 0.1 | resetOffset
+    // ---------- Mode compact et masquage ----------
+    readonly property bool compact: saved.compact
+    // Largeur laissée aux commandes et à la poignée, en haut à droite.
+    readonly property real reserve: cfg.showControls ? 104 : 24
+    function setCompact(on) {
+        saved.compact = on;
+        stateFile.writeAdapter();
+    }
+    function setHidden(on) {
+        saved.hidden = on;
+        stateFile.writeAdapter();
+    }
+
+    // Pour lier la boîte à des raccourcis clavier :
+    //   quickshell ipc -c lyrics call lyrics toggle | show | hide | compact | offset 0.1 | resetOffset
     IpcHandler {
         target: "lyrics"
+        function toggle(): string {
+            root.setHidden(!saved.hidden);
+            return saved.hidden ? "masquée" : "affichée";
+        }
+        function show(): void {
+            root.setHidden(false);
+        }
+        function hide(): void {
+            root.setHidden(true);
+        }
+        function compact(): string {
+            root.setCompact(!saved.compact);
+            return saved.compact ? "compact" : "complet";
+        }
         function offset(delta: real): string {
             root.nudgeOffset(delta);
             return root.offsetLabel;
@@ -645,8 +675,8 @@ ShellRoot {
 
                 // Bandeau : avec paroles « titre · artiste », sans paroles l'artiste seul.
                 Text {
-                    visible: cfg.showHeader && text !== ""
-                    width: parent.width - (cfg.showControls ? 104 : 24)
+                    visible: cfg.showHeader && text !== "" && (!root.compact || root.offsetNote)
+                    width: parent.width - root.reserve
                     text: root.offsetNote ? root.offsetLabel : ((root.plain ? "≈ non calé  ·  " : "") + (root.timed ? (root.artist ? root.title + "  ·  " + root.artist : root.title) : root.artist)).toUpperCase()
                     color: cfg.otherText
                     opacity: cfg.headerOpacity
@@ -661,7 +691,7 @@ ShellRoot {
                 // Sans paroles synchronisées : le titre, dans la voix de la ligne chantée.
                 Text {
                     visible: !root.timed
-                    width: parent.width
+                    width: parent.width - (root.compact ? root.reserve : 0)
                     text: root.title
                     color: cfg.currentText
                     font.family: root.lyricFamily
@@ -682,7 +712,7 @@ ShellRoot {
                 Text {
                     id: measure
                     visible: false
-                    width: column.width
+                    width: column.width - (root.compact ? root.reserve : 0)
                     text: root.lines.length > root.index && root.index >= 0 ? root.lines[root.index].text : ""
                     font.family: root.lyricFamily
                     font.italic: cfg.currentItalic
@@ -703,12 +733,13 @@ ShellRoot {
                     readonly property real currentH: cfg.currentSize * 1.32
 
                     visible: root.timed
-                    width: parent.width
+                    // En mode compact la ligne partage sa rangée avec les commandes.
+                    width: parent.width - (root.compact ? root.reserve : 0)
                     // La ligne chantée peut tenir sur plusieurs lignes : la liste grandit avec elle.
                     // Sa hauteur est mesurée à part, sur un texte invisible : la liste ne dépend
                     // ainsi jamais de ses propres éléments (sinon elle se fige dans une boucle).
                     readonly property real activeH: Math.max(currentH, measure.implicitHeight)
-                    height: otherH * 2 + activeH + cfg.lineSpacing * 2
+                    height: root.compact ? activeH : otherH * 2 + activeH + cfg.lineSpacing * 2
                     clip: true
                     Behavior on height {
                         NumberAnimation {
@@ -721,7 +752,7 @@ ShellRoot {
                     model: root.lines
                     currentIndex: root.index
                     highlightRangeMode: ListView.StrictlyEnforceRange
-                    preferredHighlightBegin: otherH + cfg.lineSpacing
+                    preferredHighlightBegin: root.compact ? 0 : otherH + cfg.lineSpacing
                     preferredHighlightEnd: preferredHighlightBegin + activeH
                     highlightMoveDuration: cfg.scrollDuration
                     highlightFollowsCurrentItem: true
@@ -738,7 +769,7 @@ ShellRoot {
                         height: current ? list.activeH : list.otherH
                         text: modelData.text
                         color: current ? cfg.currentText : cfg.otherText
-                        opacity: cfg.otherOpacity + (1 - cfg.otherOpacity) * lit
+                        opacity: root.compact ? lit : cfg.otherOpacity + (1 - cfg.otherOpacity) * lit
                         font.family: root.lyricFamily
                         font.italic: current && cfg.currentItalic
                         font.pixelSize: cfg.otherSize + (cfg.currentSize - cfg.otherSize) * lit
@@ -889,6 +920,12 @@ ShellRoot {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.SizeAllCursor
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    // Clic du milieu : une seule ligne, ou les trois.
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.MiddleButton)
+                            root.setCompact(!saved.compact);
+                    }
                     drag.target: box
                     drag.minimumX: 0
                     drag.minimumY: 0
@@ -901,7 +938,9 @@ ShellRoot {
                         saved.y = box.y;
                         stateFile.writeAdapter();
                     }
-                    onDoubleClicked: {
+                    onDoubleClicked: mouse => {
+                        if (mouse.button !== Qt.LeftButton)
+                            return;
                         saved.x = -1;
                         saved.y = -1;
                         stateFile.writeAdapter();
