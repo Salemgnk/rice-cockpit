@@ -78,6 +78,15 @@ def backdrop(path, url):
     """
     from PIL import ImageEnhance, ImageFilter
 
+    # Version réduite et peu assombrie, pour les applications qui posent leurs propres
+    # panneaux translucides par-dessus (Vesktop). Refaite à chaque morceau.
+    small = Image.open(path).convert("RGB").resize((96, 96))
+    small = ImageEnhance.Color(small.filter(ImageFilter.GaussianBlur(7))).enhance(1.25)
+    small = small.resize((480, 480), Image.BICUBIC).filter(ImageFilter.GaussianBlur(6))
+    small = Image.blend(small, Image.new("RGB", small.size, INK), 0.25)
+    small.save(os.path.join(CACHE, "fond-petit.jpg.tmp"), "JPEG", quality=82)
+    os.replace(os.path.join(CACHE, "fond-petit.jpg.tmp"), os.path.join(CACHE, "fond-petit.jpg"))
+
     out = os.path.join(CACHE, "fond-" + hashlib.sha1(f"{url} {SCRIM}".encode()).hexdigest()[:12] + ".png")
     if not os.path.exists(out):
         im = Image.open(path).convert("RGB").resize((96, 96))
@@ -115,6 +124,12 @@ def main():
         f.write(fond + "\n")
     with open(os.path.join(CACHE, "fond-image"), "w") as f:
         f.write(image + "\n")
+    if not image:
+        # Plus de pochette : la version réduite ne doit pas rester celle du morceau d'avant.
+        try:
+            os.remove(os.path.join(CACHE, "fond-petit.jpg"))
+        except OSError:
+            pass
     with open(os.path.join(CACHE, "accent"), "w") as f:
         f.write(color + "\n")
     print(color)
