@@ -35,9 +35,11 @@ wmclass=spotify
 wmclassmatch=2
 
 [pochette-vesktop]
-Description=Vesktop sur le bureau 3
+Description=Vesktop sur le bureau 3, sans barre de titre
 desktops=9bd9efa0-8a37-4546-a94b-fbba53298cef
 desktopsrule=3
+noborder=true
+noborderrule=2
 types=1
 wmclass=vesktop
 wmclassmatch=2
