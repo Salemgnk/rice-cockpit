@@ -54,7 +54,7 @@ Ces réglages ont été faits à la main et dépendent de la machine :
 - **Panneau du bas** : réduit à un dock (applications, zone de notification, « afficher le bureau »), centré, ajusté au contenu, masqué quand une fenêtre le recouvre. Le menu, l'horloge et le sélecteur de bureaux en ont été retirés.
 - **Zone de notification de Plasma** : `org.kde.plasma.notifications` retiré de `extraItems` (c'est la barre qui affiche les notifications) ; volume, réseau, Bluetooth, batterie, luminosité et lecteur placés dans `hiddenItems`. Ne pas supprimer l'élément du volume : il porte les touches de volume.
 - **Raccourcis du lanceur** : `Meta` et `Meta+X` sur `pochette-launcher.desktop`. Sous Wayland, les raccourcis vivent dans KWin : pour les changer sans se reconnecter, passer par `org.kde.KGlobalAccel.setShortcutKeys` en D-Bus. `Meta` doit d'abord être retiré de l'action « activate application launcher » de `plasmashell`.
-- **Règles de fenêtres** (`.config/kwinrulesrc`) : Firefox sur le bureau 1, Chrome sur le 2, Vesktop sur le 3, Spotify sur le 6. Le fichier contient les identifiants des bureaux de cette machine.
+- **Règles de fenêtres** (`.config/kwinrulesrc`) : Firefox sur le bureau 1, Chrome sur le 2, Vesktop sur le 3, Spotify sur le 6. Kitty n'a pas de barre de titre, pour que son fond en pochette prolonge la barre du haut (déplacer : `Meta` + glisser ; fermer : `Alt+F4`). Le fichier contient les identifiants des bureaux de cette machine.
 - **Spotify** : `/opt/spotify` doit être inscriptible (`sudo chmod -R a+rwX /opt/spotify`), à refaire après chaque mise à jour du paquet, suivi de `spicetify backup apply`.
 
 ## Dépannage
