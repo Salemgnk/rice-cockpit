@@ -2,8 +2,10 @@
 //
 // Ce fichier est chargé à part par PochetteUi.qml : s'il contient une erreur ou si le
 // réseau ne répond pas, rien ne s'affiche ici et la saisie du mot de passe n'est pas touchée.
-// Les paroles viennent de LRCLIB, comme pour la boîte à paroles du bureau.
+// Les paroles sont celles de la boîte à paroles du bureau, qui les dépose dans un fichier.
+import QtCore
 import QtQuick
+import Qt.labs.folderlistmodel
 import org.kde.plasma.private.mpris as Mpris
 
 Item {
@@ -15,8 +17,8 @@ Item {
     property color accent: "#f0b98d"
     property string serif: "Fraunces"
 
-    // Secondes ; positif = paroles en avance. Un casque Bluetooth joue le son avec
-    // environ 0,2 s de retard, que l'écran de verrouillage ne sait pas mesurer.
+    // Secondes ; positif = paroles en avance. Donné par la boîte à paroles avec les
+    // paroles : il réunit le calage du morceau et le retard du casque.
     property real offset: 0.0
 
     height: column.height
@@ -99,100 +101,52 @@ Item {
     readonly property string currentLine: index >= 0 ? lines[index].text : "♪"
     readonly property string nextLine: index + 1 < lines.length ? lines[index + 1].text : ""
 
-    function parseLrc(text) {
-        const out = [];
-        const stamp = /\[(\d+):(\d+(?:\.\d+)?)\]/g;
-        for (const raw of text.split("\n")) {
-            const times = [];
-            let m;
-            stamp.lastIndex = 0;
-            while ((m = stamp.exec(raw)) !== null)
-                times.push(parseInt(m[1]) * 60 + parseFloat(m[2]));
-            if (times.length === 0)
-                continue;
-            const words = raw.replace(stamp, "").trim();
-            for (const t of times)
-                out.push({
-                    t: t,
-                    text: words || "♪"
-                });
-        }
-        out.sort((a, b) => a.t - b.t);
-        return out;
+    // L'écran de verrouillage n'a pas accès au réseau. C'est la boîte à paroles du bureau,
+    // qui tourne toujours derrière, qui dépose les paroles de chaque morceau dans
+    // ~/.cache/lyrics-box/verrou/<md5 de « titre\nartiste »>-<date>.qml.
+    // On surveille ce dossier et on charge le dépôt le plus récent du morceau en cours.
+    // Chaque dépôt a un nom neuf, car le moteur QML ne relit jamais un fichier déjà vu.
+    FolderListModel {
+        id: files
+        folder: StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) + "/lyrics-box/verrou"
+        nameFilters: [paroles.title ? Qt.md5(paroles.trackKey) + "-*.qml" : "aucun-morceau"]
+        showDirs: false
+        sortField: FolderListModel.Name
+        sortReversed: true      // le nom finit par la date : le plus récent en premier
+        onCountChanged: paroles.pick()
+        onStatusChanged: paroles.pick()
     }
-
+    function pick() {
+        const url = files.status === FolderListModel.Ready && files.count > 0 ? String(files.get(0, "fileUrl")) : "";
+        if (String(source.source) === url)
+            return;
+        if (url === "")
+            lines = [];
+        source.source = url;
+    }
     onTrackKeyChanged: {
         lines = [];
-        debounce.restart();
+        offset = 0;
+        pick();
     }
-    // Les métadonnées arrivent en plusieurs morceaux : on attend qu'elles se posent.
+    // Filet : le dossier peut ne pas exister encore, ou un changement passer inaperçu.
     Timer {
-        id: debounce
-        interval: 600
-        onTriggered: paroles.fetch()
+        interval: 2000
+        repeat: true
+        running: paroles.playing
+        onTriggered: paroles.pick()
     }
-
-    function query(params) {
-        const parts = [];
-        for (const k in params)
-            parts.push(k + "=" + encodeURIComponent(params[k]));
-        return parts.join("&");
-    }
-    function get(url, key, done) {
-        const xhr = new XMLHttpRequest();
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== XMLHttpRequest.DONE || key !== paroles.trackKey)
-                return;
-            let data = null;
-            if (xhr.status === 200) {
-                try {
-                    data = JSON.parse(xhr.responseText);
-                } catch (e) {}
+    Loader {
+        id: source
+        onStatusChanged: {
+            if (status === Loader.Ready) {
+                paroles.lines = item.lines || [];
+                paroles.offset = item.offset || 0;
+                console.log("verrouillage : paroles chargées,", paroles.lines.length, "lignes");
+            } else if (status === Loader.Error) {
+                paroles.lines = [];
             }
-            done(data);
-        };
-        xhr.open("GET", url);
-        xhr.setRequestHeader("User-Agent", "lyrics-box/1.0");
-        xhr.send();
-    }
-    function fetch() {
-        if (!title)
-            return;
-        const key = trackKey;
-        const wanted = duration;
-        const exact = {
-            track_name: title,
-            artist_name: artist
-        };
-        if (album)
-            exact.album_name = album;
-        if (wanted > 0)
-            exact.duration = Math.round(wanted);
-        // D'abord la fiche exacte ; à défaut, la recherche, en gardant la durée la plus proche.
-        get("https://lrclib.net/api/get?" + query(exact), key, hit => {
-            if (hit && hit.syncedLyrics) {
-                lines = parseLrc(hit.syncedLyrics);
-                return;
-            }
-            get("https://lrclib.net/api/search?" + query({
-                track_name: title,
-                artist_name: artist
-            }), key, results => {
-                let best = null;
-                for (const r of results || []) {
-                    if (!r.syncedLyrics)
-                        continue;
-                    const gap = wanted > 0 ? Math.abs((r.duration || 0) - wanted) : 0;
-                    if (gap <= 8 && (best === null || gap < best.gap))
-                        best = {
-                            gap: gap,
-                            lrc: r.syncedLyrics
-                        };
-                }
-                if (best)
-                    lines = parseLrc(best.lrc);
-            });
-        });
+        }
     }
 
     // ---------- Affichage : la ligne chantée, puis la suivante en retrait ----------

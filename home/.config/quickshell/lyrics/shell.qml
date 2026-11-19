@@ -189,6 +189,7 @@ ShellRoot {
                 const parsed = root.parseLrc(text);
                 root.synced = parsed.length > 0;
                 root.lines = [root.intro()].concat(parsed);
+                root.exportLock();
             }
         }
         onExited: {
@@ -314,6 +315,19 @@ ShellRoot {
         accentQuery.running = true;
     }
     onArtUrlChanged: computeAccent()
+
+    // ---------- Copie pour l'écran de verrouillage ----------
+    // L'écran de verrouillage n'a pas accès au réseau : la boîte lui dépose les paroles du
+    // morceau en cours, avec le décalage complet (réglage général, calage du morceau,
+    // retard du casque), pour qu'il soit calé pareil.
+    function exportLock() {
+        if (!cfg.lockScreenExport || !synced || !title)
+            return;
+        const shift = cfg.offset + trackOffset - (cfg.compensateOutputLatency ? outputLatency : 0);
+        Quickshell.execDetached(["python3", Quickshell.shellDir + "/lock_export.py", Qt.md5(trackKey), shift.toFixed(3), JSON.stringify(lines.slice(1))]);
+    }
+    onTrackOffsetChanged: exportLock()
+    onOutputLatencyChanged: exportLock()
 
     // ---------- Calage par morceau ----------
     // Certaines paroles sont mal calées à la source : la molette sur les commandes de

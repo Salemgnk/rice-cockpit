@@ -94,6 +94,9 @@ QtObject {
     property bool plainLyrics: true
     property real plainStart: 0.06          // part du morceau avant la première ligne (0 à 1)
     property real plainEnd: 0.95            // part du morceau où la dernière ligne se termine
+    // Dépose les paroles du morceau en cours dans ~/.cache/lyrics-box/verrou/, où l'écran
+    // de verrouillage vient les lire (il n'a pas accès au réseau).
+    property bool lockScreenExport: true
     property int hideDelay: 4000            // ms avant de disparaître une fois en pause
     property int noLyricsDelay: 6000        // ms d'affichage du titre quand il n'y a pas de paroles (0 = toujours)
     property int scrollDuration: 420        // ms du glissement entre deux lignes

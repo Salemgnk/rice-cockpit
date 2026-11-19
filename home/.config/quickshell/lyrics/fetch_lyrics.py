@@ -100,6 +100,16 @@ def prune():
                 os.remove(path)
         except OSError:
             pass
+    # Copies déposées pour l'écran de verrouillage : même durée de vie.
+    lock = os.path.join(CACHE, "verrou")
+    if os.path.isdir(lock):
+        for name in os.listdir(lock):
+            path = os.path.join(lock, name)
+            try:
+                if now - os.path.getmtime(path) > KEEP:
+                    os.remove(path)
+            except OSError:
+                pass
     with open(stamp, "w"):
         pass
 
