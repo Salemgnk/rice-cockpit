@@ -41,6 +41,11 @@ ShellRoot {
     readonly property string glyphs: "JetBrainsMono Nerd Font"
     // Icônes de la zone de notification à ne pas afficher (la barre a déjà son réglage du son).
     readonly property var hiddenTray: ["KMix"]
+    // Relevés repliés derrière le chevron « ‹ » à gauche du groupe de droite, pour une barre
+    // plus légère. Au choix : "tray" (icônes des applications), "cpu", "vpn", "bt", "net",
+    // "vol", "bat", "msg". Un relevé replié revient de lui-même quand il a quelque chose à
+    // signaler (processeur chargé, VPN actif).
+    readonly property var foldable: ["tray", "cpu", "vpn", "bt"]
 
     function glyph(code) {
         return String.fromCodePoint(code);
@@ -813,7 +818,17 @@ ShellRoot {
         JsonAdapter {
             id: usage
             property var counts: ({})
+            property bool folded: true      // relevés secondaires repliés
         }
+    }
+
+    // ---------- Relevés repliés ----------
+    function shows(name) {
+        return !usage.folded || !foldable.includes(name);
+    }
+    function toggleFold() {
+        usage.folded = !usage.folded;
+        usageFile.writeAdapter();
     }
 
     // ---------- Notifications ----------
@@ -1324,8 +1339,37 @@ ShellRoot {
                 }
                 readonly property real musicRoom: parent.width / 2 - clockButton.width / 2 - 14 - anchors.rightMargin - fixedWidth
 
+                // --- Chevron : replie ou déplie les relevés secondaires ---
+                Item {
+                    visible: root.foldable.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18
+                    height: root.barHeight - 8
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: root.cream
+                        opacity: foldHover.containsMouse ? 0.07 : 0
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: usage.folded ? "‹" : "›"
+                        color: foldHover.containsMouse ? root.accent : root.cream
+                        opacity: foldHover.containsMouse ? 1 : 0.5
+                        font.family: root.sans
+                        font.pixelSize: 14
+                    }
+                    MouseArea {
+                        id: foldHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.toggleFold()
+                    }
+                }
+
                 // --- Zone de notification ---
                 Row {
+                    visible: root.shows("tray")
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 9
                     Repeater {
@@ -1353,6 +1397,7 @@ ShellRoot {
                 // --- Système : clic = tableau de bord ---
                 Item {
                     id: sysButton
+                    visible: root.shows("cpu") || root.sys.cpu >= 80 || root.popup === "system"
                     anchors.verticalCenter: parent.verticalCenter
                     width: sysRow.width + 16
                     height: root.barHeight - 8
@@ -1380,6 +1425,7 @@ ShellRoot {
                 // --- Notifications : clic = historique ---
                 Item {
                     id: bellButton
+                    visible: root.shows("msg") || root.popup === "notifications"
                     anchors.verticalCenter: parent.verticalCenter
                     width: bellRow.width + 16
                     height: root.barHeight - 8
@@ -1413,6 +1459,7 @@ ShellRoot {
                 // --- Wifi : clic = liste des réseaux ---
                 Item {
                     id: wifiButton
+                    visible: root.shows("net") || root.popup === "wifi"
                     anchors.verticalCenter: parent.verticalCenter
                     width: wifiRow.width + 16
                     height: root.barHeight - 8
@@ -1440,6 +1487,7 @@ ShellRoot {
                 // --- VPN : clic = couper ou relancer le tunnel vers le VPS ---
                 Item {
                     id: vpnButton
+                    visible: root.shows("vpn") || root.vpnOn || root.vpnBusy
                     anchors.verticalCenter: parent.verticalCenter
                     width: vpnRow.width + 16
                     height: root.barHeight - 8
@@ -1467,7 +1515,7 @@ ShellRoot {
                 // --- Bluetooth : clic = appareils ---
                 Item {
                     id: btButton
-                    visible: root.btAdapter !== null
+                    visible: root.btAdapter !== null && (root.shows("bt") || root.popup === "bluetooth")
                     anchors.verticalCenter: parent.verticalCenter
                     width: btRow.width + 16
                     height: root.barHeight - 8
@@ -1495,6 +1543,7 @@ ShellRoot {
                 // --- Son : clic = panneau de réglage, molette = volume ---
                 Item {
                     id: volumeButton
+                    visible: root.shows("vol") || root.popup === "volume"
                     anchors.verticalCenter: parent.verticalCenter
                     width: volumeRow.width + 16
                     height: root.barHeight - 8
@@ -1530,8 +1579,8 @@ ShellRoot {
                 // --- Batterie : clic = détails et mode d'énergie ---
                 Item {
                     id: batteryButton
+                    visible: (root.battery && root.battery.isPresent) && (root.shows("bat") || root.popup === "battery")
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.battery && root.battery.isPresent
                     width: batteryRow.width + 16
                     height: root.barHeight - 8
                     Rectangle {
