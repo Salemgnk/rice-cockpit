@@ -349,11 +349,12 @@ ShellRoot {
             onStreamFinished: {
                 const c = text.trim();
                 const next = /^#[0-9a-fA-F]{6}$/.test(c) ? c : String(root.baseAccent);
-                if (String(root.accent) === next)
-                    return;
-                root.accent = next;
+                if (String(root.accent) !== next)
+                    root.accent = next;
+                // Appliqué à chaque morceau, même si l'accent est le même : le fond du
+                // terminal dépend aussi de la teinte d'ensemble de la pochette.
                 if (root.systemAccentFollowsMusic && !systemAccent.running) {
-                    // Plasma et Kitty (curseur, sélection, invite, fond légèrement teinté)
+                    // Plasma et Kitty (curseur, sélection, invite, fond teinté par la pochette)
                     systemAccent.command = ["python3", Quickshell.env("HOME") + "/.local/share/rice/apply-accent.py", next];
                     systemAccent.running = true;
                 }

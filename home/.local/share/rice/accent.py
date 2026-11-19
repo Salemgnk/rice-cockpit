@@ -4,6 +4,7 @@
 Usage : accent.py URL_DE_LA_POCHETTE
 Écrit « #rrggbb » sur la sortie standard et dans ~/.cache/pochette/accent,
 ou rien si la pochette est en noir et blanc (l'accent par défaut s'applique alors).
+Écrit aussi la couleur moyenne de la pochette dans ~/.cache/pochette/fond.
 """
 import colorsys
 import hashlib
@@ -59,15 +60,27 @@ def accent(path):
     return "#%02x%02x%02x" % tuple(round(c * 255) for c in rgb)
 
 
+def tone(path):
+    """Teinte d'ensemble de la pochette : sa couleur moyenne, celle qu'on voit une fois floutée."""
+    a = np.asarray(Image.open(path).convert("RGB").resize((32, 32))).reshape(-1, 3)
+    return "#%02x%02x%02x" % tuple(int(round(c)) for c in a.mean(0))
+
+
 def main():
     url = sys.argv[1] if len(sys.argv) > 1 else ""
     color = ""
+    fond = ""
     if url:
         try:
-            color = accent(fetch(url)) or ""
+            path = fetch(url)
+            color = accent(path) or ""
+            fond = tone(path)
         except Exception as e:
             print(f"accent: {e}", file=sys.stderr)
     os.makedirs(CACHE, exist_ok=True)
+    # Lu par apply-accent.py pour teinter le fond du terminal comme la barre.
+    with open(os.path.join(CACHE, "fond"), "w") as f:
+        f.write(fond + "\n")
     with open(os.path.join(CACHE, "accent"), "w") as f:
         f.write(color + "\n")
     print(color)
