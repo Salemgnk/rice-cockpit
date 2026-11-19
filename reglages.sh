@@ -21,7 +21,7 @@ kwriteconfig6 --file breezerc --group Common --key ShadowSize ShadowLarge
 # Demande le paquet AUR kwin-effect-rounded-corners
 r() { kwriteconfig6 --file kwinrc --group Round-Corners --key "$1" "$2"; }
 r Size 7; r InactiveCornerRadius 7
-r OutlineThickness 1; r InactiveOutlineThickness 1
+r OutlineThickness 2
 r OutlineColor 255,248,239; r InactiveOutlineColor 255,248,239
 r ActiveOutlineUseCustom true; r ActiveOutlineUsePalette false; r ActiveOutlineAlpha 46
 r InactiveOutlineUseCustom true; r InactiveOutlineUsePalette false; r InactiveOutlineAlpha 24

@@ -1,6 +1,6 @@
 [General]
-count=5
-rules=pochette-firefox,pochette-chrome,pochette-vesktop,pochette-spotify,pochette-kitty
+count=6
+rules=pochette-firefox,pochette-chrome,pochette-vesktop,pochette-spotify,pochette-kitty,pochette-sans-titre
 
 [pochette-chrome]
 Description=Chrome sur le bureau 2
@@ -25,6 +25,13 @@ noborderrule=2
 types=1
 wmclass=kitty
 wmclassmatch=1
+
+[pochette-sans-titre]
+Description=Aucune barre de titre (façon Hyprland)
+noborder=true
+noborderrule=2
+types=1
+wmclassmatch=0
 
 [pochette-spotify]
 Description=Spotify sur le bureau 6

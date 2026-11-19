@@ -18,6 +18,7 @@ import sys
 INK = (0x15, 0x12, 0x1b)
 # Fond du terminal : il prend la teinte d'ensemble de la pochette, comme la barre du haut
 # (qui montre la pochette floutée sous un voile sombre).
+WINDOW_OUTLINE = True    # le contour de la fenêtre active prend l'accent (effet « coins arrondis » de KWin)
 VESKTOP = True           # habiller Vesktop (Discord) avec la pochette et l'accent
 VESKTOP_PANELS = 0.62    # opacité des panneaux de Discord sur la pochette (1 = pochette invisible)
 COVER_IMAGE = True       # la pochette floutée en image de fond du terminal, comme dans la barre
@@ -166,6 +167,19 @@ body {{
         f.write(css)
 
 
+def window_outline(rgb):
+    """Contour de la fenêtre active : sans barre de titre, c'est lui qui la désigne."""
+    if not WINDOW_OUTLINE:
+        return
+    try:
+        subprocess.run(["kwriteconfig6", "--file", "kwinrc", "--group", "Round-Corners",
+                        "--key", "OutlineColor", "%d,%d,%d" % rgb], timeout=5)
+        subprocess.run(["qdbus6", "org.kde.KWin", "/Effects", "reconfigureEffect", "kwin4_effect_shapecorners"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def lighten(rgb, t):
     return "#%02x%02x%02x" % tuple(round(v + (255 - v) * t) for v in rgb)
 
@@ -223,6 +237,7 @@ color8                {lighten(back, 0.34)}
             except OSError:
                 pass
     vesktop(rgb)
+    window_outline(rgb)
     # Cava : dégradé de l'encre à la couleur du morceau, puis au crème.
     cava = os.path.expanduser("~/.config/cava/config")
     if os.path.isfile(cava):
