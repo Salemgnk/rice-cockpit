@@ -67,7 +67,7 @@ def tone(path):
 
 
 INK = (0x15, 0x12, 0x1b)
-SCRIM = 0.72        # voile sombre sur l'image de fond du terminal (la barre du haut est à 0.66)
+SCRIM = 0.62        # voile sombre sur l'image de fond du terminal (la barre du haut est à 0.66)
 
 
 def backdrop(path, url):
@@ -78,7 +78,7 @@ def backdrop(path, url):
     """
     from PIL import ImageEnhance, ImageFilter
 
-    out = os.path.join(CACHE, "fond-" + hashlib.sha1(url.encode()).hexdigest()[:12] + ".png")
+    out = os.path.join(CACHE, "fond-" + hashlib.sha1(f"{url} {SCRIM}".encode()).hexdigest()[:12] + ".png")
     if not os.path.exists(out):
         im = Image.open(path).convert("RGB").resize((96, 96))
         im = ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(9))).enhance(1.25)
