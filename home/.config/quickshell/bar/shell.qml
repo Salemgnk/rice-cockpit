@@ -19,9 +19,12 @@ ShellRoot {
 
     // ---------- Réglages ----------
     readonly property int barHeight: 38
-    readonly property int gap: 8                 // écart avec les bords gauche et droit de l'écran
-    readonly property int topGap: 3              // écart avec le haut de l'écran
-    readonly property int radius: 5
+    // La barre occupe tout le haut de l'écran, collée aux bords, sans arrondi.
+    // Pour une barre flottante : barGap 8, topGap 3, radius 5.
+    readonly property int barGap: 0              // écart de la barre avec les bords gauche et droit
+    readonly property int topGap: 0              // écart avec le haut de l'écran
+    readonly property int radius: 0
+    readonly property int gap: 8                 // écart des panneaux et des bulles avec les bords de l'écran
     readonly property int panelRadius: 7
     readonly property color ink: "#15121b"
     readonly property real inkOpacity: 0.78
@@ -1073,9 +1076,9 @@ ShellRoot {
 
         Rectangle {
             id: bar
-            x: root.gap
+            x: root.barGap
             y: root.topGap
-            width: parent.width - root.gap * 2
+            width: parent.width - root.barGap * 2
             height: root.barHeight
             radius: root.radius
             color: root.withAlpha(root.ink, root.inkOpacity)
