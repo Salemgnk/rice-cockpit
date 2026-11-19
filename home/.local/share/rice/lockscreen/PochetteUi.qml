@@ -593,6 +593,26 @@ Item {
         }
     }
 
+    // ---------- Paroles du morceau, sous son titre ----------
+    // Chargées à part : une erreur dans Paroles.qml laisse cet emplacement vide, sans
+    // toucher au reste de l'écran.
+    Loader {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: reticle.y + reticle.height + 78 * ui.u
+        width: ui.width * 0.6
+        source: "Paroles.qml"
+        onLoaded: {
+            item.u = Qt.binding(() => ui.u);
+            item.cream = Qt.binding(() => ui.cream);
+            item.accent = Qt.binding(() => ui.accent);
+            item.serif = Qt.binding(() => ui.serif);
+        }
+        onStatusChanged: {
+            if (status === Loader.Error)
+                console.warn("verrouillage : Paroles.qml n'a pas pu être chargé, l'écran s'en passe");
+        }
+    }
+
     // ---------- Invite de mot de passe ----------
     Column {
         id: promptBlock

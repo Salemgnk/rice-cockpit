@@ -34,5 +34,8 @@ for n in LockScreen.qml PochetteUi.qml; do
     rm -f "$DST/contents/lockscreen/$n"
     cp "$OURS/$n" "$DST/contents/lockscreen/$n"
 done
+# Facultatif : les paroles du morceau. Sans ce fichier, l'écran fonctionne pareil.
+rm -f "$DST/contents/lockscreen/Paroles.qml"
+[ -f "$OURS/Paroles.qml" ] && cp "$OURS/Paroles.qml" "$DST/contents/lockscreen/Paroles.qml"
 # Liens devenus orphelins après une mise à jour de Plasma
 find "$DST" -xtype l -delete
