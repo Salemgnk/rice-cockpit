@@ -16,6 +16,7 @@ import sys
 INK = (0x15, 0x12, 0x1b)
 # Fond du terminal : il prend la teinte d'ensemble de la pochette, comme la barre du haut
 # (qui montre la pochette floutée sous un voile sombre).
+COVER_IMAGE = True       # la pochette floutée en image de fond du terminal, comme dans la barre
 COVER_BACKGROUND = True  # False = fond Encre à peine teinté par l'accent, comme avant
 COVER_STRENGTH = 0.32    # part de la pochette dans le fond (0 = fond Encre, 1 = pochette pure)
 COVER_MAX_LIGHT = 0.14   # clarté maximale du fond, pour que le texte reste lisible (0 à 1)
@@ -43,6 +44,22 @@ def cover_background():
     if light > COVER_MAX_LIGHT:
         c = [v * COVER_MAX_LIGHT / light for v in c]
     return tuple(round(v) for v in c)
+
+
+def cover_image():
+    """Lignes de configuration Kitty pour l'image de fond (pochette floutée par accent.py)."""
+    path = ""
+    if COVER_IMAGE:
+        try:
+            path = open(os.path.expanduser("~/.cache/pochette/fond-image")).read().strip()
+        except OSError:
+            pass
+    if not path or not os.path.isfile(path):
+        return "background_image none\n"
+    return (f"background_image {path}\n"
+            "background_image_layout cscaled\n"
+            "background_image_linear yes\n"
+            "background_tint 0.0\n")
 
 
 def lighten(rgb, t):
@@ -93,7 +110,7 @@ inactive_tab_background {lighten(back, 0.08)}
 inactive_border_color   {lighten(back, 0.14)}
 color0                {lighten(back, 0.08)}
 color8                {lighten(back, 0.34)}
-""")
+{cover_image()}""")
         # SIGUSR1 : Kitty relit sa configuration dans toutes ses fenêtres.
         out = subprocess.run(["pgrep", "-x", "kitty"], capture_output=True, text=True).stdout.split()
         for pid in out:

@@ -66,21 +66,55 @@ def tone(path):
     return "#%02x%02x%02x" % tuple(int(round(c)) for c in a.mean(0))
 
 
+INK = (0x15, 0x12, 0x1b)
+SCRIM = 0.72        # voile sombre sur l'image de fond du terminal (la barre du haut est à 0.66)
+
+
+def backdrop(path, url):
+    """Pochette floutée et assombrie, pour servir de fond au terminal comme dans la barre.
+
+    Renvoie le chemin de l'image. Chaque pochette a son propre fichier : Kitty ne recharge
+    pas une image dont le nom n'a pas changé.
+    """
+    from PIL import ImageEnhance, ImageFilter
+
+    out = os.path.join(CACHE, "fond-" + hashlib.sha1(url.encode()).hexdigest()[:12] + ".png")
+    if not os.path.exists(out):
+        im = Image.open(path).convert("RGB").resize((96, 96))
+        im = ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(9))).enhance(1.25)
+        im = im.resize((800, 800), Image.BICUBIC).filter(ImageFilter.GaussianBlur(12))
+        im = Image.blend(im, Image.new("RGB", im.size, INK), SCRIM)
+        im.save(out + ".tmp", "PNG")
+        os.replace(out + ".tmp", out)
+    # Les fonds des morceaux précédents ne servent plus.
+    for name in os.listdir(CACHE):
+        if name.startswith("fond-") and name.endswith(".png") and os.path.join(CACHE, name) != out:
+            try:
+                os.remove(os.path.join(CACHE, name))
+            except OSError:
+                pass
+    return out
+
+
 def main():
     url = sys.argv[1] if len(sys.argv) > 1 else ""
     color = ""
     fond = ""
+    image = ""
     if url:
         try:
             path = fetch(url)
             color = accent(path) or ""
             fond = tone(path)
+            image = backdrop(path, url)
         except Exception as e:
             print(f"accent: {e}", file=sys.stderr)
     os.makedirs(CACHE, exist_ok=True)
     # Lu par apply-accent.py pour teinter le fond du terminal comme la barre.
     with open(os.path.join(CACHE, "fond"), "w") as f:
         f.write(fond + "\n")
+    with open(os.path.join(CACHE, "fond-image"), "w") as f:
+        f.write(image + "\n")
     with open(os.path.join(CACHE, "accent"), "w") as f:
         f.write(color + "\n")
     print(color)
