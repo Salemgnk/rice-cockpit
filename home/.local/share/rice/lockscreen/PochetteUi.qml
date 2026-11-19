@@ -31,6 +31,54 @@ Item {
     property bool prompted: false       // KDE attend le mot de passe
     property bool queued: false         // mot de passe validé avant que KDE ne soit prêt
     property double tick: Date.now()
+    // Ce que le système dit pendant la vérification (compte bloqué après trop d'échecs, etc.)
+    property bool blocked: false
+    property int blockFails: 0
+    property int blockMinutes: -1
+    property string notice: ""
+    readonly property string statusText: {
+        if (blocked)
+            return "COMPTE BLOQUÉ" + (blockFails > 0 ? " APRÈS " + blockFails + " ÉCHECS" : "")
+                + (blockMinutes > 0 ? " — ENCORE " + blockMinutes + " MIN" : blockMinutes === 0 ? " — MOINS D'UNE MINUTE" : "")
+                + (phase === "busy" ? "" : " · LE MOT DE PASSE SERA REFUSÉ D'ICI LÀ");
+        if (phase === "denied")
+            return "ACCÈS REFUSÉ" + (notice ? " — " + notice : "");
+        if (phase === "busy")
+            return "VÉRIFICATION…";
+        if (lost)
+            return "PAS DE RÉPONSE — RETAPE TON MOT DE PASSE";
+        if (notice)
+            return notice;
+        if (capsLock.locked)
+            return "VERROUILLAGE DES MAJUSCULES ACTIVÉ";
+        return noPassword ? "APPUIE SUR ENTRÉE" : "AUTHENTIFICATION REQUISE";
+    }
+    // Messages du système : « The account is locked due to 3 failed logins. » puis « (9 minutes left to unlock) »,
+    // en anglais ou en français selon la machine. On en tire les nombres ; tout autre message est affiché tel quel.
+    function note(message) {
+        const msg = (message || "").trim();
+        if (msg === "")
+            return;
+        const minutes = msg.match(/(\d+)\s*minute/i);
+        const count = msg.match(/(\d+)/);
+        if (minutes) {
+            blockMinutes = parseInt(minutes[1]);
+            blocked = true;
+        } else if (/lock|verrou|bloqu/i.test(msg)) {
+            blockFails = count ? parseInt(count[1]) : 0;
+            if (blockMinutes < 0)
+                blockMinutes = -1;
+            blocked = true;
+        } else {
+            notice = msg.toUpperCase();
+        }
+    }
+    function forget() {
+        blocked = false;
+        blockFails = 0;
+        blockMinutes = -1;
+        notice = "";
+    }
     property bool noPassword: false     // session déverrouillable sans mot de passe
     property date now: new Date()
     property int lockedFor: 0           // secondes depuis le verrouillage
@@ -128,6 +176,12 @@ Item {
             else
                 ui.noPassword = true;
         }
+        function onInfoMessageChanged() {
+            ui.note(authenticator.infoMessage);
+        }
+        function onErrorMessageChanged() {
+            ui.note(authenticator.errorMessage);
+        }
         function onPromptForSecretChanged() {
             ui.prompted = true;
             if (ui.phase === "busy" && ui.queued)
@@ -171,6 +225,7 @@ Item {
             input.text = "";
             ui.phase = "idle";
             ui.engaged = true;
+            ui.forget();        // le système redira ce qu'il a à dire à la nouvelle vérification
             authenticator.startAuthenticating();
             ui.wake();
         }
@@ -664,9 +719,11 @@ Item {
         }
 
         Text {
-            text: ui.phase === "denied" ? "ACCÈS REFUSÉ" : ui.phase === "busy" ? "VÉRIFICATION…" : ui.lost ? "PAS DE RÉPONSE — RETAPE TON MOT DE PASSE" : capsLock.locked ? "VERROUILLAGE DES MAJUSCULES ACTIVÉ" : ui.noPassword ? "APPUIE SUR ENTRÉE" : "AUTHENTIFICATION REQUISE"
-            color: ui.phase === "denied" ? ui.alert : capsLock.locked && ui.phase === "idle" ? ui.accent : ui.cream
-            opacity: ui.phase === "denied" || capsLock.locked ? 1 : 0.55
+            text: ui.statusText
+            color: ui.phase === "denied" || ui.blocked ? ui.alert : (capsLock.locked || ui.lost || ui.notice) && ui.phase === "idle" ? ui.accent : ui.cream
+            opacity: ui.phase === "denied" || ui.blocked || capsLock.locked || ui.lost || ui.notice ? 1 : 0.55
+            width: parent.width
+            wrapMode: Text.WordWrap
             font.family: ui.mono
             font.pixelSize: Math.round(12 * ui.u)
             font.letterSpacing: 2.4 * ui.u
