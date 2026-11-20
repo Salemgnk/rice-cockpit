@@ -846,6 +846,8 @@ ShellRoot {
     // coupe ce son ; vider la liste les coupe tous.
     readonly property var uiSounds: ["notif", "secteur", "alerte", "combat", "verrou", "lanceur"]
     readonly property real uiSoundVolume: 0.6
+    // Au verrouillage, après le bip : « Target acquired », avec ta voix (voix/target-acquired.wav).
+    readonly property bool lockVoice: true
     readonly property string uiSoundDir: Quickshell.env("HOME") + "/.cache/pochette/sons-ui"
     property bool uiSoundsReady: false
     Process {
@@ -887,10 +889,19 @@ ShellRoot {
                     root.screenSaverSignal = true;
                 } else if (root.screenSaverSignal && line.includes("boolean")) {
                     root.screenSaverSignal = false;
-                    root.sfx("verrou", line.includes("true") ? "verrou" : "deverrou");
+                    const locked = line.includes("true");
+                    root.sfx("verrou", locked ? "verrou" : "deverrou");
+                    if (locked && root.lockVoice && root.uiSounds.includes("verrou"))
+                        lockVoiceTimer.restart();
                 }
             }
         }
+    }
+
+    Timer {
+        id: lockVoiceTimer
+        interval: 260
+        onTriggered: Quickshell.execDetached(["pw-play", "--volume", "0.9", Quickshell.shellDir + "/voix/target-acquired.wav"])
     }
 
     // ---------- Mode combat ----------

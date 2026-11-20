@@ -15,8 +15,9 @@ ShellRoot {
     // Annonce vocale (« Systèmes en ligne. Bonjour, pilote. »), enregistrée une fois avec
     // ElevenLabs et passée dans un filtre radio ; fichiers dans voix/.
     readonly property bool voice: true
-    // Jeu de voix, un dossier de voix/ : "salem" (ta voix clonée) ou "info-ia" (présentateur).
-    readonly property string voiceSet: "salem"
+    // Jeu de voix, un dossier de voix/ : "salem-en" (ta voix, en anglais), "salem" (ta voix, en
+    // français) ou "info-ia" (présentateur).
+    readonly property string voiceSet: "salem-en"
     readonly property int lineInterval: 380      // ms entre deux lignes
     readonly property int holdAfter: 4200        // ms d'affichage une fois tout arrivé
     readonly property int maxDuration: 32000     // ms au plus, même si le réseau traîne
