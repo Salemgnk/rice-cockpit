@@ -842,7 +842,8 @@ ShellRoot {
 
     // ---------- Mode combat ----------
     // Concentration : notifications coupées, boîte à paroles masquée, accent rouge partout,
-    // compte à rebours à côté de l'horloge. Meta+C ou « quickshell ipc -c bar call bar combat 0 ».
+    // compte à rebours à côté de l'horloge. Meta+C (enregistré par window_watch.py) ou
+    // « quickshell ipc -c bar call bar combat 0 ».
     // Il survit à un redémarrage de la barre : la fin est enregistrée.
     readonly property int combatMinutes: 25
     readonly property color combatColor: "#ff4d5e"
@@ -935,6 +936,13 @@ ShellRoot {
             onRead: line => {
                 try {
                     const w = JSON.parse(line);
+                    if (w.action === "combat") {
+                        if (root.combatOn)
+                            root.endCombat(false);
+                        else
+                            root.startCombat(0);
+                        return;
+                    }
                     root.windowTitle = w.title || "";
                     root.windowApp = w.app || "";
                 } catch (e) {}

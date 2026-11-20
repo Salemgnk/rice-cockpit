@@ -6,6 +6,7 @@ petit script (API de script de KWin) qui nous l'envoie en D-Bus à chaque change
 activée ou titre modifié. Lancé par la barre ; s'arrête avec elle.
 
 Sortie : {"title": "...", "app": "..."}  (les deux vides quand aucune fenêtre n'est active)
+         {"action": "combat"}           (raccourci Meta+C, enregistré par le même script)
 """
 import ctypes
 import json
@@ -43,6 +44,10 @@ function suivre(w) {
     envoyer();
 }
 workspace.windowActivated.connect(suivre);
+// Raccourcis de la barre : enregistrés ici, ils sont actifs tout de suite dans KWin.
+registerShortcut("PochetteCombat", "Barre : mode combat", "Meta+C", function () {
+    callDBus("%(name)s", "/", "%(name)s", "Action", "combat");
+});
 workspace.windowRemoved.connect(function (w) {
     if (w === suivie) {
         suivie = null;
@@ -57,6 +62,13 @@ class Receiver(dbus.service.Object):
     def __init__(self, bus):
         super().__init__(bus, "/")
         self.last = None
+
+    @dbus.service.method(NAME, in_signature="s")
+    def Action(self, name):
+        try:
+            print(json.dumps({"action": str(name)}), flush=True)
+        except BrokenPipeError:
+            os._exit(0)
 
     @dbus.service.method(NAME, in_signature="ss")
     def Active(self, title, app):

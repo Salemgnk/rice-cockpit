@@ -77,7 +77,7 @@ Ces réglages ont été faits à la main et dépendent de la machine :
 | Action | Touches |
 |---|---|
 | Lanceur d'applications | `Meta` ou `Meta+X` |
-| Mode combat (25 min, notifications coupées, paroles masquées, accent rouge) | `Meta+C`, rebasculer pour sortir |
+| Mode combat (25 min, notifications coupées, paroles masquées, accent rouge) | `Meta+C`, rebasculer pour sortir (raccourci enregistré dans KWin par `window_watch.py`, actif tant que la barre tourne) |
 | Fermer / agrandir / réduire la fenêtre | `Meta+Q` / `Meta+F` / `Meta+M` |
 | Déplacer / redimensionner la fenêtre | `Meta` + glisser au clic gauche / droit |
 | Kitty : diviser côte à côte / l'un sous l'autre | `Ctrl+(` / `Ctrl+)` |
