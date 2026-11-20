@@ -826,6 +826,26 @@ ShellRoot {
         }
     }
 
+    // ---------- Visualiseur audio ----------
+    // Petites barres qui dansent sur la musique, dans la pastille du morceau.
+    // Un cava dédié (cava-barre.conf) ne tourne que pendant la lecture.
+    readonly property bool showVisualizer: true
+    readonly property int vizBars: 10
+    property var vizLevels: []
+    Process {
+        id: vizProc
+        command: ["cava", "-p", Quickshell.shellDir + "/cava-barre.conf"]
+        running: root.showVisualizer && root.player !== null && root.player.isPlaying
+        stdout: SplitParser {
+            onRead: line => {
+                const v = line.split(";").filter(x => x !== "").map(x => Math.min(1, (parseInt(x) || 0) / 100));
+                if (v.length > 0)
+                    root.vizLevels = v;
+            }
+        }
+        onRunningChanged: if (!running) root.vizLevels = []
+    }
+
     // ---------- Fenêtre active ----------
     // Les fenêtres n'ont plus de barre de titre : c'est la barre qui affiche la fenêtre active.
     // KWin ne la donne à personne sous Wayland ; window_watch.py la lui demande.
@@ -1681,7 +1701,8 @@ ShellRoot {
                     // Sous 80 px il ne resterait que des points de suspension : on le retire.
                     visible: root.player !== null && (root.player.trackTitle || "") !== "" && rightGroup.musicRoom >= 80
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, Math.min(300, label.implicitWidth + 30, rightGroup.musicRoom))
+                    readonly property int vizW: root.showVisualizer ? root.vizBars * 4 + 6 : 0
+                    width: Math.max(0, Math.min(300 + vizW, label.implicitWidth + 30 + vizW, rightGroup.musicRoom))
                     height: root.barHeight - 10
 
                     Rectangle {
@@ -1689,10 +1710,31 @@ ShellRoot {
                         radius: 3
                         color: Qt.rgba(1, 0.97, 0.94, musicHover.containsMouse ? 0.14 : 0.07)
                     }
+                    // Visualiseur : à plat et pâle quand la musique est en pause.
+                    Row {
+                        visible: root.showVisualizer
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 14
+                        spacing: 2
+                        Repeater {
+                            model: root.vizBars
+                            Rectangle {
+                                required property int index
+                                readonly property real level: root.vizLevels.length > index ? root.vizLevels[index] : 0
+                                anchors.bottom: parent.bottom
+                                width: 2
+                                height: Math.max(2, Math.round(14 * level))
+                                color: root.accent
+                                opacity: root.vizLevels.length > 0 ? 0.55 + 0.45 * level : 0.3
+                            }
+                        }
+                    }
                     Text {
                         id: label
-                        anchors.centerIn: parent
-                        width: Math.min(implicitWidth, Math.max(0, music.width - 30))
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 15 + music.vizW
+                        width: Math.min(implicitWidth, Math.max(0, music.width - 30 - music.vizW))
                         text: root.player ? (root.player.trackTitle + (root.player.trackArtist ? "  —  " + root.player.trackArtist : "")) : ""
                         color: root.cream
                         opacity: root.player && root.player.isPlaying ? 1 : 0.6
