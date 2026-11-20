@@ -2086,34 +2086,6 @@ ShellRoot {
                 }
                 readonly property real musicRoom: parent.width / 2 - clockButton.width / 2 - 14 - anchors.rightMargin - fixedWidth
 
-                // --- Chevron : replie ou déplie les relevés secondaires ---
-                Item {
-                    visible: root.foldable.length > 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 18
-                    height: root.barHeight - 8
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 3
-                        color: root.cream
-                        opacity: foldHover.containsMouse ? 0.07 : 0
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        text: usage.folded ? "‹" : "›"
-                        color: foldHover.containsMouse ? root.accent : root.cream
-                        opacity: foldHover.containsMouse ? 1 : 0.5
-                        font.family: root.sans
-                        font.pixelSize: 14
-                    }
-                    MouseArea {
-                        id: foldHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: root.toggleFold()
-                    }
-                }
-
                 // --- Capteurs actifs : témoin micro / caméra ---
                 Row {
                     visible: root.micActive || root.camActive
@@ -2549,6 +2521,35 @@ ShellRoot {
                         }
                     }
                 }
+
+                // --- Chevron (au bord droit) : replie ou déplie les relevés secondaires ---
+                Item {
+                    visible: root.foldable.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18
+                    height: root.barHeight - 8
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: root.cream
+                        opacity: foldHover.containsMouse ? 0.07 : 0
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: usage.folded ? "‹" : "›"
+                        color: foldHover.containsMouse ? root.accent : root.cream
+                        opacity: foldHover.containsMouse ? 1 : 0.5
+                        font.family: root.sans
+                        font.pixelSize: 14
+                    }
+                    MouseArea {
+                        id: foldHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.toggleFold()
+                    }
+                }
+
             }
         }
     }
