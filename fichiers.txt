@@ -21,3 +21,6 @@
 .local/bin/kitty-reprise
 .local/share/applications/kitty.desktop
 .local/share/kwin/tabbox/cockpit
+.config/quickshell/briefing
+.config/autostart/pochette-briefing.desktop
+.local/share/applications/pochette-briefing.desktop

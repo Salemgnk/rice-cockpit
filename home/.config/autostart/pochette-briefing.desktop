@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Briefing de mission
+Comment=Relevés en style cockpit à l'ouverture de session (rice)
+Exec=sh -c "sleep 3; exec quickshell -c briefing"
+X-KDE-autostart-phase=2
+NoDisplay=true

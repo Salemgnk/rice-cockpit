@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Briefing de mission
+Comment=Rejouer le briefing de l'ouverture de session
+Exec=quickshell -c briefing
+Icon=preferences-system-time
+Categories=Utility;
+Keywords=briefing;mission;cockpit;
