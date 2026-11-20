@@ -286,6 +286,9 @@ ShellRoot {
         function track(): void {
             trackCardAnim.restart();
         }
+        function checklist(): void {
+            root.checklist = !root.checklist;
+        }
         function combat(minutes: int): string {
             if (root.combatOn)
                 root.endCombat(false);
@@ -1023,6 +1026,10 @@ ShellRoot {
                             root.startCombat(0);
                         return;
                     }
+                    if (w.action === "checklist") {
+                        root.checklist = !root.checklist;
+                        return;
+                    }
                     root.windowTitle = w.title || "";
                     root.windowApp = w.app || "";
                 } catch (e) {}
@@ -1475,6 +1482,189 @@ ShellRoot {
                         font.family: root.sans
                         font.pixelSize: 10
                         font.letterSpacing: 1.4
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Check-list des raccourcis (Meta+/) ----------
+    property bool checklist: false
+    readonly property var checklistGroups: [
+        {
+            title: "FENÊTRES",
+            rows: [["Meta + glisser", "Déplacer la fenêtre"], ["Meta + clic droit glisser", "Redimensionner"], ["Meta + Q", "Fermer"], ["Meta + F", "Agrandir / restaurer"], ["Meta + M", "Réduire"], ["Alt + Tab", "Changer de fenêtre"], ["Meta + D", "Afficher le bureau"], ["Meta + W", "Vue d'ensemble"]]
+        },
+        {
+            title: "BARRE & LANCEUR",
+            rows: [["Meta  ou  Meta + X", "Lanceur"], ["Meta + C", "Mode combat"], ["Molette sur VOL", "Volume"], ["Clic du milieu sur VOL", "Couper le son"], ["Clic sur ‹", "Déplier les relevés"], ["Meta + /", "Cette check-list"]]
+        },
+        {
+            title: "TERMINAL KITTY",
+            rows: [["Ctrl + Alt + T", "Ouvrir Kitty"], ["Ctrl + ( / )", "Diviser l'écran"], ["Ctrl + Maj + flèches", "Panneau voisin"], ["Ctrl + Maj + T / N", "Onglet / fenêtre"], ["Maj + flèches", "Onglet suiv. / préc."]]
+        },
+        {
+            title: "BUREAUX",
+            rows: [["Meta + F1 … F9", "Aller au bureau N"], ["Clic sur 1-9", "Aller au bureau (barre)"]]
+        },
+        {
+            title: "MUSIQUE",
+            rows: [["Clic du milieu sur la poignée", "Mode compact"], ["Molette sur la poignée", "Opacité de la boîte"], ["Molette sur ◀ ▶", "Caler les paroles"]]
+        },
+        {
+            title: "SYSTÈME",
+            rows: [["Meta + L", "Verrouiller la session"], ["Meta + T", "Éditeur de tuiles"]]
+        }
+    ]
+
+    PanelWindow {
+        id: checklistWin
+        visible: root.checklist
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "pochette-checklist"
+        WlrLayershell.keyboardFocus: root.checklist ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
+        }
+
+        BackgroundEffect.blurRegion: Region {
+            item: checklistCard
+            radius: root.panelRadius
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onClicked: root.checklist = false
+        }
+
+        Item {
+            anchors.fill: parent
+            focus: root.checklist
+            Keys.onEscapePressed: root.checklist = false
+
+            Rectangle {
+                id: checklistCard
+                anchors.centerIn: parent
+                width: Math.min(checklistGrid.implicitWidth + 72, parent.width - 48)
+                height: checklistCol.height + 56
+                radius: root.panelRadius
+                color: root.withAlpha(root.ink, 0.93)
+                border.width: 1
+                border.color: Qt.rgba(1, 0.97, 0.94, 0.08)
+
+                // Équerres de viseur aux quatre coins.
+                Repeater {
+                    model: 4
+                    Item {
+                        required property int index
+                        readonly property bool atRight: index % 2 === 1
+                        readonly property bool atBottom: index >= 2
+                        x: atRight ? checklistCard.width - width : 0
+                        y: atBottom ? checklistCard.height - height : 0
+                        width: 16
+                        height: 16
+                        Rectangle {
+                            x: parent.atRight ? parent.width - width : 0
+                            y: parent.atBottom ? parent.height - height : 0
+                            width: parent.width
+                            height: 2
+                            color: root.accent
+                        }
+                        Rectangle {
+                            x: parent.atRight ? parent.width - width : 0
+                            y: parent.atBottom ? parent.height - height : 0
+                            width: 2
+                            height: parent.height
+                            color: root.accent
+                        }
+                    }
+                }
+
+                Column {
+                    id: checklistCol
+                    x: 28
+                    y: 24
+                    width: parent.width - 56
+                    spacing: 18
+
+                    Row {
+                        width: parent.width
+                        Text {
+                            width: parent.width / 2
+                            text: "CHECK-LIST // RACCOURCIS"
+                            color: root.accent
+                            font.family: root.sans
+                            font.pixelSize: 12
+                            font.weight: Font.Bold
+                            font.letterSpacing: 2.4
+                        }
+                        Text {
+                            width: parent.width / 2
+                            horizontalAlignment: Text.AlignRight
+                            text: "ÉCHAP OU CLIC POUR FERMER"
+                            color: root.cream
+                            opacity: 0.45
+                            font.family: root.sans
+                            font.pixelSize: 10
+                            font.letterSpacing: 1.6
+                        }
+                    }
+
+                    Grid {
+                        id: checklistGrid
+                        columns: 3
+                        rowSpacing: 22
+                        columnSpacing: 30
+                        Repeater {
+                            model: root.checklistGroups
+                            Column {
+                                required property var modelData
+                                width: 270
+                                spacing: 7
+                                Text {
+                                    text: modelData.title
+                                    color: root.accent
+                                    opacity: 0.85
+                                    font.family: root.sans
+                                    font.pixelSize: 10
+                                    font.weight: Font.Bold
+                                    font.letterSpacing: 1.8
+                                    bottomPadding: 3
+                                }
+                                Repeater {
+                                    model: modelData.rows
+                                    Row {
+                                        required property var modelData
+                                        width: 270
+                                        spacing: 10
+                                        Text {
+                                            width: 148
+                                            text: modelData[0]
+                                            color: root.cream
+                                            wrapMode: Text.WordWrap
+                                            font.family: root.sans
+                                            font.pixelSize: 11
+                                            font.weight: Font.Medium
+                                        }
+                                        Text {
+                                            width: parent.width - 158
+                                            text: modelData[1]
+                                            color: root.cream
+                                            opacity: 0.55
+                                            wrapMode: Text.WordWrap
+                                            font.family: root.sans
+                                            font.pixelSize: 11
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
