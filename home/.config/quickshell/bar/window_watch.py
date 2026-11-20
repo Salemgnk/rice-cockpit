@@ -32,14 +32,23 @@ function envoyer() {
              normale ? (w.caption || "") : "", normale ? (w.resourceClass || "") : "");
 }
 function suivre(w) {
-    if (suivie)
-        suivie.captionChanged.disconnect(envoyer);
+    // La fenêtre suivie a pu être fermée entre-temps : la déconnexion échoue alors.
+    try {
+        if (suivie)
+            suivie.captionChanged.disconnect(envoyer);
+    } catch (e) {}
     suivie = w;
     if (suivie)
         suivie.captionChanged.connect(envoyer);
     envoyer();
 }
 workspace.windowActivated.connect(suivre);
+workspace.windowRemoved.connect(function (w) {
+    if (w === suivie) {
+        suivie = null;
+        envoyer();
+    }
+});
 suivre(workspace.activeWindow);
 """ % {"name": NAME}
 
