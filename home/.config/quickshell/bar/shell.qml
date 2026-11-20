@@ -1263,6 +1263,30 @@ ShellRoot {
         vpnAction.running = true;
     }
 
+    // ---------- Capteurs : micro et caméra en cours d'utilisation ----------
+    property bool micActive: false
+    property bool camActive: false
+    Process {
+        id: sensorsProc
+        command: ["python3", Quickshell.shellDir + "/sensors.py"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const d = JSON.parse(text);
+                    root.micActive = d.mic === true;
+                    root.camActive = d.cam === true;
+                } catch (e) {}
+            }
+        }
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: if (!sensorsProc.running) sensorsProc.running = true
+    }
+
     // ---------- Feux de navigation (teinte chaude le soir) ----------
     // KDE n'a pas de planification sans géolocalisation ici : la barre applique elle-même
     // la teinte via l'aperçu de l'éclairage nocturne (rafraîchi, car il s'estompe en ~13 s).
@@ -2074,6 +2098,44 @@ ShellRoot {
                         anchors.fill: parent
                         hoverEnabled: true
                         onClicked: root.toggleFold()
+                    }
+                }
+
+                // --- Capteurs actifs : témoin micro / caméra ---
+                Row {
+                    visible: root.micActive || root.camActive
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 10
+                    SequentialAnimation on opacity {
+                        running: root.micActive || root.camActive
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 0.45; duration: 700 }
+                        NumberAnimation { to: 1; duration: 700 }
+                    }
+                    Repeater {
+                        model: [{ on: root.micActive, text: "MIC" }, { on: root.camActive, text: "CAM" }]
+                        Row {
+                            required property var modelData
+                            visible: modelData.on
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: "#ff5e6b"
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: parent.modelData.text
+                                color: "#ff5e6b"
+                                font.family: root.sans
+                                font.pixelSize: 10
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.4
+                            }
+                        }
                     }
                 }
 
