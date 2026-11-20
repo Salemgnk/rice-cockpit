@@ -19,7 +19,10 @@ ShellRoot {
     readonly property string voiceSet: "salem"
     readonly property int lineInterval: 380      // ms entre deux lignes
     readonly property int holdAfter: 4200        // ms d'affichage une fois tout arrivé
-    readonly property int maxDuration: 16000     // ms au plus, même si le réseau traîne
+    readonly property int maxDuration: 32000     // ms au plus, même si le réseau traîne
+    // Rapport parlé avec ta voix (ElevenLabs, via speak.py) après le salut. Il demande la clé
+    // dans ~/.config/pochette-secrets/elevenlabs.key ; sans elle, le briefing reste silencieux.
+    readonly property bool spokenReport: true
     readonly property url photo: "file://" + Quickshell.env("HOME") + "/Pictures/wallpaper-encre/143099.jpg"
 
     readonly property color ink: "#15121b"
@@ -69,7 +72,8 @@ ShellRoot {
                     const v = Object.assign({}, root.values);
                     v[d.key] = {
                         value: d.value,
-                        level: d.level
+                        level: d.level,
+                        say: d.say || ""
                     };
                     root.values = v;
                 } catch (e) {}
@@ -140,7 +144,8 @@ ShellRoot {
     }
     Timer {
         interval: root.holdAfter
-        running: root.allShown && root.dataDone && !root.closing
+        // On attend aussi la fin du rapport parlé, s'il y en a un.
+        running: root.allShown && root.dataDone && !root.closing && !root.reportPending && !reportPlayer.running
         onTriggered: root.close()
     }
     Timer {
@@ -148,10 +153,63 @@ ShellRoot {
         running: true
         onTriggered: root.close()
     }
+    // ---------- Rapport parlé ----------
+    // Le texte est composé une fois tous les relevés arrivés, puis ElevenLabs le dit avec ta voix.
+    property bool reportPending: false
+    property string reportFile: ""
+    property bool greetingDone: false
+    Timer {
+        id: greetingEnd
+        interval: 2900            // durée du salut, avant de passer au rapport
+        onTriggered: {
+            root.greetingDone = true;
+            root.playReport();
+        }
+    }
+    function reportText() {
+        const parts = ["Rapport."];
+        for (const k of ["bat", "meteo", "maj", "disk"])
+            if (values[k] && values[k].say)
+                parts.push(values[k].say);
+        if (player && player.trackTitle)
+            parts.push("En écoute : " + player.trackTitle + (player.trackArtist ? ", de " + player.trackArtist : "") + ".");
+        parts.push("Bon vol.");
+        return parts.join(" ");
+    }
+    onDataDoneChanged: {
+        if (dataDone && sound && voice && spokenReport && !closing) {
+            reportPending = true;
+            speaker.command = ["python3", Quickshell.shellDir + "/speak.py", reportText()];
+            speaker.running = true;
+        }
+    }
+    Process {
+        id: speaker
+        stdout: StdioCollector {
+            onStreamFinished: root.reportFile = text.trim()
+        }
+        onExited: {
+            root.reportPending = false;
+            root.playReport();
+        }
+    }
+    function playReport() {
+        if (reportFile === "" || !greetingDone || reportPlayer.running || closing || reportPlayed)
+            return;
+        reportPlayed = true;
+        reportPlayer.command = ["pw-play", reportFile];
+        reportPlayer.running = true;
+    }
+    property bool reportPlayed: false
+    Process {
+        id: reportPlayer
+    }
+
     function close() {
         if (closing)
             return;
         closing = true;
+        reportPlayer.running = false;   // un clic coupe aussi la voix
         play("fin");
         quitTimer.start();
     }
@@ -176,6 +234,7 @@ ShellRoot {
     // La voix arrive juste après le bip d'ouverture, comme à la radio.
     Timer {
         id: voiceTimer
+        onRunningChanged: if (!running) greetingEnd.start()
         interval: 420
         onTriggered: {
             if (root.sound && root.voice && !root.closing)

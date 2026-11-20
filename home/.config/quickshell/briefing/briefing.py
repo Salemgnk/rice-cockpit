@@ -3,7 +3,8 @@
 
 Les relevés rapides (batterie, disque, durée de fonctionnement) partent tout de suite ;
 la météo et les mises à jour, qui passent par le réseau, arrivent ensuite.
-Sortie : {"key": "...", "value": "...", "level": "ok|warn|alert"}
+Sortie : {"key": "...", "value": "...", "level": "ok|warn|alert", "say": "..."}
+« say » est la même information en phrase, pour l'annonce vocale (vide = rien à dire).
 """
 import json
 import os
@@ -16,9 +17,9 @@ import urllib.request
 lock = threading.Lock()
 
 
-def emit(key, value, level="ok"):
+def emit(key, value, level="ok", say=""):
     with lock:
-        print(json.dumps({"key": key, "value": value, "level": level}, ensure_ascii=False), flush=True)
+        print(json.dumps({"key": key, "value": value, "level": level, "say": say}, ensure_ascii=False), flush=True)
 
 
 def battery():
@@ -33,7 +34,8 @@ def battery():
             continue
         state = {"Charging": "EN CHARGE", "Full": "PLEINE", "Not charging": "SUR SECTEUR"}.get(status, "SUR BATTERIE")
         level = "alert" if cap <= 15 and status == "Discharging" else "warn" if cap <= 30 and status == "Discharging" else "ok"
-        emit("bat", f"{cap} % · {state}", level)
+        spoken = {"EN CHARGE": "en charge", "PLEINE": "pleine", "SUR SECTEUR": "sur secteur"}.get(state, "sur batterie")
+        emit("bat", f"{cap} % · {state}", level, f"Batterie à {cap} pour cent, {spoken}.")
         return
     emit("bat", "SECTEUR")
 
@@ -41,7 +43,10 @@ def battery():
 def disk():
     u = shutil.disk_usage(os.path.expanduser("~"))
     pct = round(u.used * 100 / u.total)
-    emit("disk", f"{pct} % OCCUPÉ · {u.free // 2**30} GO LIBRES", "alert" if pct >= 95 else "warn" if pct >= 85 else "ok")
+    level = "alert" if pct >= 95 else "warn" if pct >= 85 else "ok"
+    # Le disque n'est annoncé à voix haute que s'il commence à être plein.
+    emit("disk", f"{pct} % OCCUPÉ · {u.free // 2**30} GO LIBRES", level,
+         f"Attention, disque rempli à {pct} pour cent." if level != "ok" else "")
 
 
 def weather():
@@ -50,7 +55,8 @@ def weather():
         req = urllib.request.Request("https://wttr.in/?format=%t|%C&lang=fr", headers={"User-Agent": "curl/8"})
         with urllib.request.urlopen(req, timeout=8) as r:
             temp, sky = r.read().decode().strip().split("|", 1)
-        emit("meteo", f"{temp.replace('+', '').replace('°C', ' °C')} · {sky.upper()}")
+        deg = temp.replace("+", "").replace("°C", "").strip()
+        emit("meteo", f"{deg} °C · {sky.upper()}", "ok", f"Météo : {deg} degrés, {sky.lower()}.")
     except Exception:
         emit("meteo", "INDISPONIBLE", "warn")
 
@@ -62,10 +68,11 @@ def updates():
         emit("maj", "INDISPONIBLE", "warn")
         return
     if out.returncode == 2:
-        emit("maj", "SYSTÈME À JOUR")
+        emit("maj", "SYSTÈME À JOUR", "ok", "Système à jour.")
     elif out.returncode == 0:
         n = len([l for l in out.stdout.splitlines() if l.strip()])
-        emit("maj", f"{n} PAQUET{'S' if n > 1 else ''} EN ATTENTE", "warn" if n >= 50 else "ok")
+        emit("maj", f"{n} PAQUET{'S' if n > 1 else ''} EN ATTENTE", "warn" if n >= 50 else "ok",
+             f"{n} mise{'s' if n > 1 else ''} à jour en attente.")
     else:
         emit("maj", "INDISPONIBLE", "warn")
 
