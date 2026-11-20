@@ -5,6 +5,7 @@ Les relevés rapides (batterie, disque, durée de fonctionnement) partent tout d
 la météo et les mises à jour, qui passent par le réseau, arrivent ensuite.
 Sortie : {"key": "...", "value": "...", "level": "ok|warn|alert", "say": "..."}
 « say » est la même information en phrase, pour l'annonce vocale (vide = rien à dire).
+« clip » est la phrase enregistrée correspondante (voix/<jeu>/phrases/<clip>.wav), vide = aucune.
 """
 import json
 import os
@@ -17,9 +18,9 @@ import urllib.request
 lock = threading.Lock()
 
 
-def emit(key, value, level="ok", say=""):
+def emit(key, value, level="ok", say="", clip=""):
     with lock:
-        print(json.dumps({"key": key, "value": value, "level": level, "say": say}, ensure_ascii=False), flush=True)
+        print(json.dumps({"key": key, "value": value, "level": level, "say": say, "clip": clip}, ensure_ascii=False), flush=True)
 
 
 def battery():
@@ -35,7 +36,9 @@ def battery():
         state = {"Charging": "EN CHARGE", "Full": "PLEINE", "Not charging": "SUR SECTEUR"}.get(status, "SUR BATTERIE")
         level = "alert" if cap <= 15 and status == "Discharging" else "warn" if cap <= 30 and status == "Discharging" else "ok"
         spoken = {"EN CHARGE": "en charge", "PLEINE": "pleine", "SUR SECTEUR": "sur secteur"}.get(state, "sur batterie")
-        emit("bat", f"{cap} % · {state}", level, f"Batterie à {cap} pour cent, {spoken}.")
+        clip = ("bat_charge" if status == "Charging" else "bat_pleine" if status == "Full"
+                else "bat_critique" if level == "alert" else "bat_faible" if level == "warn" else "bat_ok")
+        emit("bat", f"{cap} % · {state}", level, f"Batterie à {cap} pour cent, {spoken}.", clip)
         return
     emit("bat", "SECTEUR")
 
@@ -46,7 +49,8 @@ def disk():
     level = "alert" if pct >= 95 else "warn" if pct >= 85 else "ok"
     # Le disque n'est annoncé à voix haute que s'il commence à être plein.
     emit("disk", f"{pct} % OCCUPÉ · {u.free // 2**30} GO LIBRES", level,
-         f"Attention, disque rempli à {pct} pour cent." if level != "ok" else "")
+         f"Attention, disque rempli à {pct} pour cent." if level != "ok" else "",
+         "disque_plein" if level != "ok" else "")
 
 
 def weather():
@@ -56,7 +60,15 @@ def weather():
         with urllib.request.urlopen(req, timeout=8) as r:
             temp, sky = r.read().decode().strip().split("|", 1)
         deg = temp.replace("+", "").replace("°C", "").strip()
-        emit("meteo", f"{deg} °C · {sky.upper()}", "ok", f"Météo : {deg} degrés, {sky.lower()}.")
+        low = sky.lower()
+        try:
+            t = int(deg)
+        except ValueError:
+            t = 20
+        clip = ("meteo_pluie" if any(w in low for w in ("pluie", "averse", "orage", "bruine", "neige"))
+                else "meteo_chaud" if t >= 30 else "meteo_froid" if t <= 8
+                else "meteo_clair" if any(w in low for w in ("ensoleillé", "dégagé", "clair")) else "")
+        emit("meteo", f"{deg} °C · {sky.upper()}", "ok", f"Météo : {deg} degrés, {low}.", clip)
     except Exception:
         emit("meteo", "INDISPONIBLE", "warn")
 
@@ -68,11 +80,11 @@ def updates():
         emit("maj", "INDISPONIBLE", "warn")
         return
     if out.returncode == 2:
-        emit("maj", "SYSTÈME À JOUR", "ok", "Système à jour.")
+        emit("maj", "SYSTÈME À JOUR", "ok", "Système à jour.", "maj_ok")
     elif out.returncode == 0:
         n = len([l for l in out.stdout.splitlines() if l.strip()])
         emit("maj", f"{n} PAQUET{'S' if n > 1 else ''} EN ATTENTE", "warn" if n >= 50 else "ok",
-             f"{n} mise{'s' if n > 1 else ''} à jour en attente.")
+             f"{n} mise{'s' if n > 1 else ''} à jour en attente.", "maj_beaucoup" if n >= 50 else "maj_quelques")
     else:
         emit("maj", "INDISPONIBLE", "warn")
 

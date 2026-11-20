@@ -23,6 +23,9 @@ ShellRoot {
     // Rapport parlé avec ta voix (ElevenLabs, via speak.py) après le salut. Il demande la clé
     // dans ~/.config/pochette-secrets/elevenlabs.key ; sans elle, le briefing reste silencieux.
     readonly property bool spokenReport: false   // coupé : chaque rapport coûte des crédits
+    // Rapport gratuit : des phrases enregistrées une fois avec ta voix (voix/<jeu>/phrases/),
+    // choisies selon la situation et mises bout à bout par assemble.py.
+    readonly property bool phraseReport: true
     readonly property url photo: "file://" + Quickshell.env("HOME") + "/Pictures/wallpaper-encre/143099.jpg"
 
     readonly property color ink: "#15121b"
@@ -73,7 +76,8 @@ ShellRoot {
                     v[d.key] = {
                         value: d.value,
                         level: d.level,
-                        say: d.say || ""
+                        say: d.say || "",
+                        clip: d.clip || ""
                     };
                     root.values = v;
                 } catch (e) {}
@@ -176,12 +180,33 @@ ShellRoot {
         parts.push("Bon vol.");
         return parts.join(" ");
     }
-    onDataDoneChanged: {
-        if (dataDone && sound && voice && spokenReport && !closing) {
-            reportPending = true;
-            speaker.command = ["python3", Quickshell.shellDir + "/speak.py", reportText()];
-            speaker.running = true;
+    function reportClips() {
+        const clips = ["rapport"];
+        let alarm = false;
+        for (const k of ["bat", "meteo", "maj", "disk"]) {
+            const v = values[k];
+            if (v && v.clip) {
+                clips.push(v.clip);
+                if (v.level !== "ok")
+                    alarm = true;
+            }
         }
+        if (player)
+            clips.push("musique");
+        clips.push(alarm ? "fin" : "fin_vert");
+        return clips;
+    }
+    onDataDoneChanged: {
+        if (!dataDone || !sound || !voice || closing)
+            return;
+        if (spokenReport)
+            speaker.command = ["python3", Quickshell.shellDir + "/speak.py", reportText()];
+        else if (phraseReport)
+            speaker.command = ["python3", Quickshell.shellDir + "/assemble.py", voiceSet].concat(reportClips());
+        else
+            return;
+        reportPending = true;
+        speaker.running = true;
     }
     Process {
         id: speaker
