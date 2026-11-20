@@ -50,7 +50,7 @@ ShellRoot {
     // plus légère. Au choix : "tray" (icônes des applications), "cpu", "vpn", "bt", "net",
     // "vol", "bat", "msg". Un relevé replié revient de lui-même quand il a quelque chose à
     // signaler (processeur chargé, VPN actif).
-    readonly property var foldable: ["tray", "cpu", "vpn", "bt"]
+    readonly property var foldable: ["tray", "cpu", "vpn", "bt", "nav"]
 
     function glyph(code) {
         return String.fromCodePoint(code);
@@ -842,6 +842,7 @@ ShellRoot {
             id: usage
             property var counts: ({})
             property bool folded: true      // relevés secondaires repliés
+            property bool navEnabled: true  // feux de navigation (teinte chaude le soir)
             property real combatEnd: 0      // fin du mode combat (ms), 0 = hors combat
             property bool combatPrevDnd: false
             property bool combatPrevLyricsHidden: false
@@ -1260,6 +1261,35 @@ ShellRoot {
         vpnBusy = true;
         vpnAction.command = ["nmcli", "connection", vpnOn ? "down" : "up", vpnName];
         vpnAction.running = true;
+    }
+
+    // ---------- Feux de navigation (teinte chaude le soir) ----------
+    // KDE n'a pas de planification sans géolocalisation ici : la barre applique elle-même
+    // la teinte via l'aperçu de l'éclairage nocturne (rafraîchi, car il s'estompe en ~13 s).
+    // Demande l'éclairage nocturne actif et neutre (voir reglages.sh).
+    readonly property int navWarmTemp: 4000     // K le soir (plus bas = plus chaud)
+    readonly property int navStartHour: 19      // début de la teinte chaude
+    readonly property int navEndHour: 7         // fin
+    readonly property bool navWindow: {
+        const h = clock.date.getHours();
+        return navStartHour <= navEndHour ? (h >= navStartHour && h < navEndHour) : (h >= navStartHour || h < navEndHour);
+    }
+    readonly property bool navNight: usage.navEnabled && navWindow
+    function navApply() {
+        Quickshell.execDetached(["qdbus6", "org.kde.KWin", "/org/kde/KWin/NightLight", "org.kde.KWin.NightLight.preview", String(navWarmTemp)]);
+    }
+    Timer {
+        interval: 9000
+        repeat: true
+        running: root.navNight
+        triggeredOnStart: true   // applique dès l'entrée dans la fenêtre et au démarrage
+        onTriggered: root.navApply()
+    }
+    function navToggle() {
+        usage.navEnabled = !usage.navEnabled;
+        usageFile.writeAdapter();
+        if (navNight)
+            navApply();
     }
 
     // ---------- Horloge et calendrier ----------
@@ -2189,6 +2219,34 @@ ShellRoot {
                         anchors.fill: parent
                         hoverEnabled: true
                         onClicked: root.vpnToggle()
+                    }
+                }
+
+                // --- Feux de navigation : clic = activer/désactiver la teinte du soir ---
+                Item {
+                    id: navButton
+                    visible: root.shows("nav") || root.navNight
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: navRow.width + 16
+                    height: root.barHeight - 8
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: root.cream
+                        opacity: navHover.containsMouse ? 0.07 : 0
+                    }
+                    Readout {
+                        id: navRow
+                        anchors.centerIn: parent
+                        label: "NAV"
+                        value: root.navNight ? "ON" : (usage.navEnabled ? "AUTO" : "OFF")
+                        valueColor: root.navNight ? "#f5a35a" : root.muted
+                    }
+                    MouseArea {
+                        id: navHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.navToggle()
                     }
                 }
 

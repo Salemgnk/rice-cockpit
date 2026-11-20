@@ -30,6 +30,12 @@ r OuterOutlineThickness 0; r InactiveOuterOutlineThickness 0
 kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
 # Sélecteur de fenêtres (Alt+Tab) cockpit, dans .local/share/kwin/tabbox/cockpit
 kwriteconfig6 --file kwinrc --group TabBox --key LayoutName cockpit
+# Feux de navigation : l'éclairage nocturne de KDE, laissé actif mais neutre (6500 K),
+# sert de moteur ; la barre applique elle-même la teinte chaude du soir (voir shell.qml).
+kwriteconfig6 --file kwinrc --group NightColor --key Active true
+kwriteconfig6 --file kwinrc --group NightColor --key Mode Constant
+kwriteconfig6 --file kwinrc --group NightColor --key DayTemperature 6500
+kwriteconfig6 --file kwinrc --group NightColor --key NightTemperature 6500
 
 # --- Dialogue de fichiers : chemin cliquable et dossiers dépliables ---
 kwriteconfig6 --file kdeglobals --group 'KFileDialog Settings' --key 'Breadcrumb Navigation' true
