@@ -48,7 +48,7 @@ workspace.windowActivated.connect(suivre);
 registerShortcut("PochetteCombat", "Barre : mode combat", "Meta+C", function () {
     callDBus("%(name)s", "/", "%(name)s", "Action", "combat");
 });
-registerShortcut("PochetteChecklist", "Barre : check-list des raccourcis", "Meta+/", function () {
+registerShortcut("PochetteChecklist", "Barre : check-list des raccourcis", "Meta+H", function () {
     callDBus("%(name)s", "/", "%(name)s", "Action", "checklist");
 });
 workspace.windowRemoved.connect(function (w) {

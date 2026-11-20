@@ -1497,7 +1497,7 @@ ShellRoot {
         },
         {
             title: "BARRE & LANCEUR",
-            rows: [["Meta  ou  Meta + X", "Lanceur"], ["Meta + C", "Mode combat"], ["Molette sur VOL", "Volume"], ["Clic du milieu sur VOL", "Couper le son"], ["Clic sur ‹", "Déplier les relevés"], ["Meta + /", "Cette check-list"]]
+            rows: [["Meta  ou  Meta + X", "Lanceur"], ["Meta + C", "Mode combat"], ["Molette sur VOL", "Volume"], ["Clic du milieu sur VOL", "Couper le son"], ["Clic sur ‹", "Déplier les relevés"], ["Meta + H", "Cette check-list"]]
         },
         {
             title: "TERMINAL KITTY",
