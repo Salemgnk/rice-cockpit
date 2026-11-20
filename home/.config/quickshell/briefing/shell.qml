@@ -12,6 +12,9 @@ ShellRoot {
 
     // ---------- Réglages ----------
     readonly property bool sound: Quickshell.env("BRIEFING_MUET") !== "1"
+    // Annonce vocale (« Systèmes en ligne. Bonjour, pilote. »), enregistrée une fois avec
+    // ElevenLabs et passée dans un filtre radio ; fichiers dans voix/.
+    readonly property bool voice: true
     readonly property int lineInterval: 380      // ms entre deux lignes
     readonly property int holdAfter: 4200        // ms d'affichage une fois tout arrivé
     readonly property int maxDuration: 16000     // ms au plus, même si le réseau traîne
@@ -111,6 +114,10 @@ ShellRoot {
         return values[key] || null;
     }
 
+    readonly property string voiceFile: {
+        const h = new Date().getHours();
+        return Quickshell.shellDir + "/voix/" + (h < 5 ? "bonne-nuit" : h < 12 ? "bonjour" : h < 18 ? "apres-midi" : "bonsoir") + ".wav";
+    }
     readonly property string greeting: {
         const h = new Date().getHours();
         return h < 5 ? "BONNE NUIT, PILOTE." : h < 12 ? "BONJOUR, PILOTE." : h < 18 ? "BON APRÈS-MIDI, PILOTE." : "BONSOIR, PILOTE.";
@@ -161,6 +168,16 @@ ShellRoot {
         onExited: {
             root.soundsReady = true;
             root.play("bip");
+            voiceTimer.start();
+        }
+    }
+    // La voix arrive juste après le bip d'ouverture, comme à la radio.
+    Timer {
+        id: voiceTimer
+        interval: 420
+        onTriggered: {
+            if (root.sound && root.voice && !root.closing)
+                Quickshell.execDetached(["pw-play", root.voiceFile]);
         }
     }
     function play(name) {
