@@ -15,6 +15,8 @@ ShellRoot {
     // Annonce vocale (« Systèmes en ligne. Bonjour, pilote. »), enregistrée une fois avec
     // ElevenLabs et passée dans un filtre radio ; fichiers dans voix/.
     readonly property bool voice: true
+    // Jeu de voix, un dossier de voix/ : "salem" (ta voix clonée) ou "info-ia" (présentateur).
+    readonly property string voiceSet: "salem"
     readonly property int lineInterval: 380      // ms entre deux lignes
     readonly property int holdAfter: 4200        // ms d'affichage une fois tout arrivé
     readonly property int maxDuration: 16000     // ms au plus, même si le réseau traîne
@@ -116,7 +118,7 @@ ShellRoot {
 
     readonly property string voiceFile: {
         const h = new Date().getHours();
-        return Quickshell.shellDir + "/voix/" + (h < 5 ? "bonne-nuit" : h < 12 ? "bonjour" : h < 18 ? "apres-midi" : "bonsoir") + ".wav";
+        return Quickshell.shellDir + "/voix/" + root.voiceSet + "/" + (h < 5 ? "bonne-nuit" : h < 12 ? "bonjour" : h < 18 ? "apres-midi" : "bonsoir") + ".wav";
     }
     readonly property string greeting: {
         const h = new Date().getHours();
