@@ -51,6 +51,9 @@ registerShortcut("PochetteCombat", "Barre : mode combat", "Meta+C", function () 
 registerShortcut("PochetteChecklist", "Barre : check-list des raccourcis", "Meta+H", function () {
     callDBus("%(name)s", "/", "%(name)s", "Action", "checklist");
 });
+registerShortcut("PochetteLyrics", "Boîte à paroles : afficher ou masquer", "Meta+Shift+P", function () {
+    callDBus("%(name)s", "/", "%(name)s", "Action", "lyrics");
+});
 workspace.windowRemoved.connect(function (w) {
     if (w === suivie) {
         suivie = null;

@@ -79,6 +79,7 @@ Ces réglages ont été faits à la main et dépendent de la machine :
 | Action | Touches |
 |---|---|
 | Check-list des raccourcis | `Meta + H` |
+| Masquer / afficher la boîte à paroles | `Meta + Maj + P`, ou clic droit sur le morceau dans la barre |
 | Lanceur d'applications | `Meta` ou `Meta+X` |
 | Mode combat (25 min, notifications coupées, paroles masquées, accent rouge) | `Meta+C`, rebasculer pour sortir (raccourci enregistré dans KWin par `window_watch.py`, actif tant que la barre tourne) |
 | Fermer / agrandir / réduire la fenêtre | `Meta+Q` / `Meta+F` / `Meta+M` |

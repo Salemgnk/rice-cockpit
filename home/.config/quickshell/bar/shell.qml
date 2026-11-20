@@ -1030,6 +1030,10 @@ ShellRoot {
                         root.checklist = !root.checklist;
                         return;
                     }
+                    if (w.action === "lyrics") {
+                        root.toggleLyrics();
+                        return;
+                    }
                     root.windowTitle = w.title || "";
                     root.windowApp = w.app || "";
                 } catch (e) {}
@@ -1488,7 +1492,12 @@ ShellRoot {
         }
     }
 
-    // ---------- Check-list des raccourcis (Meta+/) ----------
+    // Affiche ou masque la boîte à paroles (service séparé).
+    function toggleLyrics() {
+        Quickshell.execDetached(["quickshell", "ipc", "-c", "lyrics", "call", "lyrics", "toggle"]);
+    }
+
+    // ---------- Check-list des raccourcis (Meta+H) ----------
     property bool checklist: false
     readonly property var checklistGroups: [
         {
@@ -1509,7 +1518,7 @@ ShellRoot {
         },
         {
             title: "MUSIQUE",
-            rows: [["Clic du milieu sur la poignée", "Mode compact"], ["Molette sur la poignée", "Opacité de la boîte"], ["Molette sur ◀ ▶", "Caler les paroles"]]
+            rows: [["Meta + Maj + P", "Masquer / afficher les paroles"], ["Clic droit sur le morceau", "Masquer / afficher (barre)"], ["Clic du milieu sur la poignée", "Mode compact"], ["Molette sur la poignée", "Opacité de la boîte"], ["Molette sur ◀ ▶", "Caler les paroles"]]
         },
         {
             title: "SYSTÈME",
@@ -2332,7 +2341,14 @@ ShellRoot {
                         id: musicHover
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: if (root.player && root.player.canTogglePlaying) root.player.togglePlaying()
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        // Clic gauche : lecture/pause. Clic droit : masquer/afficher les paroles.
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton)
+                                root.toggleLyrics();
+                            else if (root.player && root.player.canTogglePlaying)
+                                root.player.togglePlaying();
+                        }
                     }
                 }
 
