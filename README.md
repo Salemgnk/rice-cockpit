@@ -19,6 +19,7 @@ Palette de base : encre `#15121b`, crème `#fff8ef`, abricot `#f0b98d`. Équerre
 | Écran de connexion | `.local/share/rice/sddm-cockpit` | Jumeau du verrouillage pour SDDM. Installé par `installer-sddm.sh` (sudo). |
 | Écran de chargement | `.local/share/plasma/look-and-feel/local.cockpit.splash` | Étapes du démarrage de la session. |
 | Sélecteur de fenêtres | `.local/share/kwin/tabbox/cockpit` | `Alt+Tab` : miniatures dans un cadre à équerres, accent du morceau. Tourne dans KWin. |
+| Pilote automatique | `.config/quickshell/bar` | Bascule `AUTO` dans la barre : empêche l'écran de s'éteindre et la veille (`kde-inhibit`). Repart désactivé à chaque session. |
 | Capteurs actifs | `.config/quickshell/bar/sensors.py` | Témoin `● MIC` / `● CAM` dans la barre quand le micro ou la caméra est utilisé (PipeWire + `/dev/video*`). |
 | Carte « TRACK ACQUIRED » | `.config/quickshell/bar/shell.qml` | À chaque nouveau morceau (tenu 2 s), une carte glisse sous la barre : équerres qui se verrouillent sur la pochette, titre et artiste. Rejouer : `quickshell ipc -c bar call bar track`. |
 | Sons d'interface | `.config/quickshell/bar/sons_ui.py` | Petits bips joués par la barre : notification, chargeur branché ou débranché, batterie faible, verrouillage, mode combat, lanceur. Liste `uiSounds` en tête de la barre pour en couper. |
@@ -81,6 +82,7 @@ Ces réglages ont été faits à la main et dépendent de la machine :
 |---|---|
 | Check-list des raccourcis | `Meta + H` |
 | Masquer / afficher la boîte à paroles | `Meta + Maj + P`, ou clic droit sur le morceau dans la barre |
+| Pilote automatique (anti-veille) | `Meta + Maj + W`, ou clic sur `AUTO` dans la barre |
 | Lanceur d'applications | `Meta` ou `Meta+X` |
 | Mode combat (25 min, notifications coupées, paroles masquées, accent rouge) | `Meta+C`, rebasculer pour sortir (raccourci enregistré dans KWin par `window_watch.py`, actif tant que la barre tourne) |
 | Fermer / agrandir / réduire la fenêtre | `Meta+Q` / `Meta+F` / `Meta+M` |

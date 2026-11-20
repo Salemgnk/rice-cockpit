@@ -54,6 +54,9 @@ registerShortcut("PochetteChecklist", "Barre : check-list des raccourcis", "Meta
 registerShortcut("PochetteLyrics", "Boîte à paroles : afficher ou masquer", "Meta+Shift+P", function () {
     callDBus("%(name)s", "/", "%(name)s", "Action", "lyrics");
 });
+registerShortcut("PochetteAutopilot", "Barre : pilote automatique (anti-veille)", "Meta+Shift+W", function () {
+    callDBus("%(name)s", "/", "%(name)s", "Action", "autopilot");
+});
 workspace.windowRemoved.connect(function (w) {
     if (w === suivie) {
         suivie = null;

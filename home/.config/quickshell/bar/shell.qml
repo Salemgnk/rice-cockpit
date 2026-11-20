@@ -50,7 +50,7 @@ ShellRoot {
     // plus légère. Au choix : "tray" (icônes des applications), "cpu", "vpn", "bt", "net",
     // "vol", "bat", "msg". Un relevé replié revient de lui-même quand il a quelque chose à
     // signaler (processeur chargé, VPN actif).
-    readonly property var foldable: ["tray", "cpu", "vpn", "bt", "nav"]
+    readonly property var foldable: ["tray", "cpu", "vpn", "bt", "nav", "auto"]
 
     function glyph(code) {
         return String.fromCodePoint(code);
@@ -1035,6 +1035,10 @@ ShellRoot {
                         root.toggleLyrics();
                         return;
                     }
+                    if (w.action === "autopilot") {
+                        root.autopilot = !root.autopilot;
+                        return;
+                    }
                     root.windowTitle = w.title || "";
                     root.windowApp = w.app || "";
                 } catch (e) {}
@@ -1261,6 +1265,15 @@ ShellRoot {
         vpnBusy = true;
         vpnAction.command = ["nmcli", "connection", vpnOn ? "down" : "up", vpnName];
         vpnAction.running = true;
+    }
+
+    // ---------- Pilote automatique : empêche l'écran de s'éteindre et la veille ----------
+    // Non retenu d'une session à l'autre : repart désactivé à chaque démarrage, par sécurité.
+    property bool autopilot: false
+    Process {
+        // kde-inhibit tient l'inhibition tant que ce processus vit ; l'arrêt la relâche.
+        command: ["kde-inhibit", "--power", "--screenSaver", "sleep", "infinity"]
+        running: root.autopilot
     }
 
     // ---------- Capteurs : micro et caméra en cours d'utilisation ----------
@@ -1560,7 +1573,7 @@ ShellRoot {
         },
         {
             title: "BARRE & LANCEUR",
-            rows: [["Meta  ou  Meta + X", "Lanceur"], ["Meta + C", "Mode combat"], ["Molette sur VOL", "Volume"], ["Clic du milieu sur VOL", "Couper le son"], ["Clic sur ‹", "Déplier les relevés"], ["Meta + H", "Cette check-list"]]
+            rows: [["Meta  ou  Meta + X", "Lanceur"], ["Meta + C", "Mode combat"], ["Meta + Maj + W", "Pilote automatique (anti-veille)"], ["Molette sur VOL", "Volume"], ["Clic du milieu sur VOL", "Couper le son"], ["Clic sur ‹", "Déplier les relevés"], ["Meta + H", "Cette check-list"]]
         },
         {
             title: "TERMINAL KITTY",
@@ -2136,6 +2149,34 @@ ShellRoot {
                                 font.letterSpacing: 1.4
                             }
                         }
+                    }
+                }
+
+                // --- Pilote automatique : clic = activer/désactiver l'anti-veille ---
+                Item {
+                    id: autoButton
+                    visible: root.shows("auto") || root.autopilot
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: autoRow.width + 16
+                    height: root.barHeight - 8
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: root.cream
+                        opacity: autoHover.containsMouse ? 0.07 : 0
+                    }
+                    Readout {
+                        id: autoRow
+                        anchors.centerIn: parent
+                        label: "AUTO"
+                        value: root.autopilot ? "ON" : "OFF"
+                        valueColor: root.autopilot ? root.accent : root.muted
+                    }
+                    MouseArea {
+                        id: autoHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.autopilot = !root.autopilot
                     }
                 }
 
