@@ -409,18 +409,22 @@ ShellRoot {
     }
 
     // Pour lier la boîte à des raccourcis clavier :
-    //   quickshell ipc -c lyrics call lyrics toggle | show | hide | compact | offset 0.1 | resetOffset
+    //   quickshell ipc -c lyrics call lyrics toggle | reveal | hide | compact | offset 0.1 | resetOffset
     IpcHandler {
         target: "lyrics"
         function toggle(): string {
             root.setHidden(!saved.hidden);
             return saved.hidden ? "masquée" : "affichée";
         }
-        function show(): void {
+        // « show » est pris par la ligne de commande de quickshell (ipc show) : d'où « reveal ».
+        function reveal(): void {
             root.setHidden(false);
         }
         function hide(): void {
             root.setHidden(true);
+        }
+        function isHidden(): bool {
+            return saved.hidden;
         }
         function compact(): string {
             root.setCompact(!saved.compact);

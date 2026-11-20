@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mode combat
+Comment=Concentration : notifications coupées, paroles masquées, compte à rebours de 25 min (rebasculer pour sortir)
+Exec=quickshell ipc -c bar call bar combat 0
+Icon=view-calendar-timeline
+Categories=Utility;
+Keywords=combat;focus;concentration;pomodoro;
+NoDisplay=false

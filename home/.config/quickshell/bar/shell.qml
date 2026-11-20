@@ -35,7 +35,9 @@ ShellRoot {
     readonly property bool accentFollowsMusic: true
     // ... et tout le système avec : Plasma (sélections, boutons) et le terminal Kitty.
     readonly property bool systemAccentFollowsMusic: true
-    property color accent: baseAccent
+    // Accent affiché : celui de la pochette, ou le rouge du mode combat.
+    property color musicAccent: baseAccent
+    readonly property color accent: combatOn ? combatColor : musicAccent
     // Toute la barre porte la pochette du morceau, floutée (comme la boîte à paroles).
     readonly property bool coverBackdrop: true
     readonly property real scrim: 0.66            // voile sombre : plus haut = texte plus lisible
@@ -279,6 +281,14 @@ ShellRoot {
         function close(): void {
             root.popup = "";
         }
+        // Mode combat : bascule. minutes = durée (0 = durée par défaut).
+        function combat(minutes: int): string {
+            if (root.combatOn)
+                root.endCombat(false);
+            else
+                root.startCombat(minutes);
+            return root.combatOn ? "ENGAGÉ " + root.combatLabel : "REPOS";
+        }
     }
 
     // ---------- Bureaux virtuels (KWin) ----------
@@ -352,11 +362,12 @@ ShellRoot {
             onStreamFinished: {
                 const c = text.trim();
                 const next = /^#[0-9a-fA-F]{6}$/.test(c) ? c : String(root.baseAccent);
-                if (String(root.accent) !== next)
-                    root.accent = next;
+                if (String(root.musicAccent) !== next)
+                    root.musicAccent = next;
                 // Appliqué à chaque morceau, même si l'accent est le même : le fond du
                 // terminal dépend aussi de la teinte d'ensemble de la pochette.
-                if (root.systemAccentFollowsMusic && !systemAccent.running) {
+                // En mode combat, le système reste rouge jusqu'à la fin de la mission.
+                if (root.systemAccentFollowsMusic && !systemAccent.running && !root.combatOn) {
                     // Plasma et Kitty (curseur, sélection, invite, fond teinté par la pochette)
                     systemAccent.command = ["python3", Quickshell.env("HOME") + "/.local/share/rice/apply-accent.py", next];
                     systemAccent.running = true;
@@ -823,6 +834,70 @@ ShellRoot {
             id: usage
             property var counts: ({})
             property bool folded: true      // relevés secondaires repliés
+            property real combatEnd: 0      // fin du mode combat (ms), 0 = hors combat
+            property bool combatPrevDnd: false
+            property bool combatPrevLyricsHidden: false
+        }
+    }
+
+    // ---------- Mode combat ----------
+    // Concentration : notifications coupées, boîte à paroles masquée, accent rouge partout,
+    // compte à rebours à côté de l'horloge. Meta+C ou « quickshell ipc -c bar call bar combat 0 ».
+    // Il survit à un redémarrage de la barre : la fin est enregistrée.
+    readonly property int combatMinutes: 25
+    readonly property color combatColor: "#ff4d5e"
+    property double nowMs: Date.now()
+    readonly property bool combatOn: usage.combatEnd > nowMs
+    readonly property int combatLeft: Math.max(0, Math.ceil((usage.combatEnd - nowMs) / 1000))
+    readonly property string combatLabel: Math.floor(combatLeft / 60) + ":" + String(combatLeft % 60).padStart(2, "0")
+    Timer {
+        interval: 1000
+        repeat: true
+        running: usage.combatEnd > 0
+        onTriggered: {
+            root.nowMs = Date.now();
+            if (usage.combatEnd > 0 && usage.combatEnd <= root.nowMs)
+                root.endCombat(true);
+        }
+    }
+    function startCombat(minutes) {
+        if (combatOn)
+            return;
+        usage.combatPrevDnd = doNotDisturb;
+        lyricsState.running = true;          // retient si la boîte était déjà masquée, puis la masque
+        doNotDisturb = true;
+        usage.combatEnd = Date.now() + Math.max(1, minutes > 0 ? minutes : combatMinutes) * 60000;
+        nowMs = Date.now();
+        usageFile.writeAdapter();
+        systemColor(combatColor);
+    }
+    function endCombat(finished) {
+        if (usage.combatEnd === 0)
+            return;
+        usage.combatEnd = 0;
+        nowMs = Date.now();
+        doNotDisturb = usage.combatPrevDnd;
+        if (!usage.combatPrevLyricsHidden)
+            Quickshell.execDetached(["quickshell", "ipc", "-c", "lyrics", "call", "lyrics", "reveal"]);
+        usageFile.writeAdapter();
+        systemColor(musicAccent);
+        if (finished)
+            Quickshell.execDetached(["notify-send", "-a", "Cockpit", "-i", "dialog-information", "MISSION TERMINÉE", "Fin du mode combat. Repos, pilote."]);
+    }
+    function systemColor(c) {
+        if (!systemAccentFollowsMusic)
+            return;
+        Quickshell.execDetached(["python3", Quickshell.env("HOME") + "/.local/share/rice/apply-accent.py", String(c)]);
+    }
+    Process {
+        id: lyricsState
+        command: ["quickshell", "ipc", "-c", "lyrics", "call", "lyrics", "isHidden"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                usage.combatPrevLyricsHidden = text.trim() === "true";
+                usageFile.writeAdapter();
+                Quickshell.execDetached(["quickshell", "ipc", "-c", "lyrics", "call", "lyrics", "hide"]);
+            }
         }
     }
 
@@ -1372,6 +1447,22 @@ ShellRoot {
                     id: clockRow
                     anchors.centerIn: parent
                     spacing: 10
+                    Text {
+                        visible: root.combatOn
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "■ ENGAGÉ " + root.combatLabel
+                        color: root.combatColor
+                        font.family: root.sans
+                        font.pixelSize: 11
+                        font.weight: Font.Bold
+                        font.letterSpacing: 1.6
+                        SequentialAnimation on opacity {
+                            running: root.combatOn
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.45; duration: 900 }
+                            NumberAnimation { to: 1; duration: 900 }
+                        }
+                    }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Qt.locale("fr_FR").toString(clock.date, "ddd d MMM").toUpperCase().replace(/\./g, "")

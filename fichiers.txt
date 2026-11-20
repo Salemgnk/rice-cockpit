@@ -24,3 +24,4 @@
 .config/quickshell/briefing
 .config/autostart/pochette-briefing.desktop
 .local/share/applications/pochette-briefing.desktop
+.local/share/applications/pochette-combat.desktop
