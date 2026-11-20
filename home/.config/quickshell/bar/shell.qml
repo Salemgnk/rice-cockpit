@@ -287,7 +287,7 @@ ShellRoot {
                 root.endCombat(false);
             else
                 root.startCombat(minutes);
-            return root.combatOn ? "ENGAGÉ " + root.combatLabel : "REPOS";
+            return root.combatOn ? "ENGAGED " + root.combatLabel : "STAND DOWN";
         }
     }
 
@@ -846,8 +846,15 @@ ShellRoot {
     // coupe ce son ; vider la liste les coupe tous.
     readonly property var uiSounds: ["notif", "secteur", "alerte", "combat", "verrou", "lanceur"]
     readonly property real uiSoundVolume: 0.6
-    // Au verrouillage, après le bip : « Target acquired », avec ta voix (voix/target-acquired.wav).
-    readonly property bool lockVoice: true
+    // Ta voix après certains bips (fichiers dans voix/) : « Target acquired » au verrouillage,
+    // « Welcome back, pilot » au déverrouillage, « Weapons hot » / « Mission complete » en combat.
+    readonly property bool voiceLines: true
+    function voiceLine(event, file) {
+        if (!voiceLines || !uiSounds.includes(event))
+            return;
+        voiceLineTimer.file = file;
+        voiceLineTimer.restart();
+    }
     readonly property string uiSoundDir: Quickshell.env("HOME") + "/.cache/pochette/sons-ui"
     property bool uiSoundsReady: false
     Process {
@@ -891,17 +898,18 @@ ShellRoot {
                     root.screenSaverSignal = false;
                     const locked = line.includes("true");
                     root.sfx("verrou", locked ? "verrou" : "deverrou");
-                    if (locked && root.lockVoice && root.uiSounds.includes("verrou"))
-                        lockVoiceTimer.restart();
+                    root.voiceLine("verrou", locked ? "target-acquired" : "welcome-back");
                 }
             }
         }
     }
 
+    // La voix part juste après le bip, comme à la radio.
     Timer {
-        id: lockVoiceTimer
-        interval: 260
-        onTriggered: Quickshell.execDetached(["pw-play", "--volume", "0.9", Quickshell.shellDir + "/voix/target-acquired.wav"])
+        id: voiceLineTimer
+        property string file: ""
+        interval: 300
+        onTriggered: Quickshell.execDetached(["pw-play", "--volume", "0.9", Quickshell.shellDir + "/voix/" + file + ".wav"])
     }
 
     // ---------- Mode combat ----------
@@ -936,6 +944,7 @@ ShellRoot {
         usageFile.writeAdapter();
         systemColor(combatColor);
         sfx("combat", "combat-on");
+        voiceLine("combat", "weapons-hot");
     }
     function endCombat(finished) {
         if (usage.combatEnd === 0)
@@ -948,8 +957,9 @@ ShellRoot {
         usageFile.writeAdapter();
         systemColor(musicAccent);
         sfx("combat", "combat-off");
+        voiceLine("combat", "mission-complete");
         if (finished)
-            Quickshell.execDetached(["notify-send", "-a", "Cockpit", "-i", "dialog-information", "MISSION TERMINÉE", "Fin du mode combat. Repos, pilote."]);
+            Quickshell.execDetached(["notify-send", "-a", "Cockpit", "-i", "dialog-information", "MISSION COMPLETE", "Combat mode over. Stand down, pilot."]);
     }
     function systemColor(c) {
         if (!systemAccentFollowsMusic)
@@ -1529,7 +1539,7 @@ ShellRoot {
                     Text {
                         visible: root.combatOn
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "■ ENGAGÉ " + root.combatLabel
+                        text: "■ ENGAGED " + root.combatLabel
                         color: root.combatColor
                         font.family: root.sans
                         font.pixelSize: 11

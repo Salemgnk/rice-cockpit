@@ -33,14 +33,14 @@ def battery():
             status = open(os.path.join(base, "status")).read().strip()
         except (OSError, ValueError):
             continue
-        state = {"Charging": "EN CHARGE", "Full": "PLEINE", "Not charging": "SUR SECTEUR"}.get(status, "SUR BATTERIE")
+        state = {"Charging": "CHARGING", "Full": "FULL", "Not charging": "ON AC"}.get(status, "ON BATTERY")
         level = "alert" if cap <= 15 and status == "Discharging" else "warn" if cap <= 30 and status == "Discharging" else "ok"
-        spoken = {"EN CHARGE": "en charge", "PLEINE": "pleine", "SUR SECTEUR": "sur secteur"}.get(state, "sur batterie")
+        spoken = state.lower()
         clip = ("bat_charge" if status == "Charging" else "bat_pleine" if status == "Full"
                 else "bat_critique" if level == "alert" else "bat_faible" if level == "warn" else "bat_ok")
-        emit("bat", f"{cap} % · {state}", level, f"Batterie à {cap} pour cent, {spoken}.", clip)
+        emit("bat", f"{cap} % · {state}", level, f"Battery at {cap} percent, {spoken}.", clip)
         return
-    emit("bat", "SECTEUR")
+    emit("bat", "AC POWER")
 
 
 def disk():
@@ -48,15 +48,15 @@ def disk():
     pct = round(u.used * 100 / u.total)
     level = "alert" if pct >= 95 else "warn" if pct >= 85 else "ok"
     # Le disque n'est annoncé à voix haute que s'il commence à être plein.
-    emit("disk", f"{pct} % OCCUPÉ · {u.free // 2**30} GO LIBRES", level,
-         f"Attention, disque rempli à {pct} pour cent." if level != "ok" else "",
+    emit("disk", f"{pct} % USED · {u.free // 2**30} GB FREE", level,
+         f"Warning, disk {pct} percent full." if level != "ok" else "",
          "disque_plein" if level != "ok" else "")
 
 
 def weather():
     # wttr.in situe la machine d'après son adresse IP ; aucune autre donnée n'est envoyée.
     try:
-        req = urllib.request.Request("https://wttr.in/?format=%t|%C&lang=fr", headers={"User-Agent": "curl/8"})
+        req = urllib.request.Request("https://wttr.in/?format=%t|%C&lang=en", headers={"User-Agent": "curl/8"})
         with urllib.request.urlopen(req, timeout=8) as r:
             temp, sky = r.read().decode().strip().split("|", 1)
         deg = temp.replace("+", "").replace("°C", "").strip()
@@ -65,28 +65,28 @@ def weather():
             t = int(deg)
         except ValueError:
             t = 20
-        clip = ("meteo_pluie" if any(w in low for w in ("pluie", "averse", "orage", "bruine", "neige"))
+        clip = ("meteo_pluie" if any(w in low for w in ("rain", "shower", "thunder", "drizzle", "snow", "sleet"))
                 else "meteo_chaud" if t >= 30 else "meteo_froid" if t <= 8
-                else "meteo_clair" if any(w in low for w in ("ensoleillé", "dégagé", "clair")) else "")
-        emit("meteo", f"{deg} °C · {sky.upper()}", "ok", f"Météo : {deg} degrés, {low}.", clip)
+                else "meteo_clair" if any(w in low for w in ("sunny", "clear")) else "")
+        emit("meteo", f"{deg} °C · {sky.upper()}", "ok", f"Weather: {deg} degrees, {low}.", clip)
     except Exception:
-        emit("meteo", "INDISPONIBLE", "warn")
+        emit("meteo", "UNAVAILABLE", "warn")
 
 
 def updates():
     try:
         out = subprocess.run(["checkupdates"], capture_output=True, text=True, timeout=25)
     except (OSError, subprocess.TimeoutExpired):
-        emit("maj", "INDISPONIBLE", "warn")
+        emit("maj", "UNAVAILABLE", "warn")
         return
     if out.returncode == 2:
-        emit("maj", "SYSTÈME À JOUR", "ok", "Système à jour.", "maj_ok")
+        emit("maj", "SYSTEM UP TO DATE", "ok", "All systems up to date.", "maj_ok")
     elif out.returncode == 0:
         n = len([l for l in out.stdout.splitlines() if l.strip()])
-        emit("maj", f"{n} PAQUET{'S' if n > 1 else ''} EN ATTENTE", "warn" if n >= 50 else "ok",
-             f"{n} mise{'s' if n > 1 else ''} à jour en attente.", "maj_beaucoup" if n >= 50 else "maj_quelques")
+        emit("maj", f"{n} PACKAGE{'S' if n > 1 else ''} PENDING", "warn" if n >= 50 else "ok",
+             f"{n} update{'s' if n > 1 else ''} pending.", "maj_beaucoup" if n >= 50 else "maj_quelques")
     else:
-        emit("maj", "INDISPONIBLE", "warn")
+        emit("maj", "UNAVAILABLE", "warn")
 
 
 def main():

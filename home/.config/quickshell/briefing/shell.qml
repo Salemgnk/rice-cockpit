@@ -57,7 +57,7 @@ ShellRoot {
     }
     property var values: ({
             sys: {
-                value: "EN LIGNE",
+                value: "ONLINE",
                 level: "ok"
             }
         })
@@ -90,27 +90,27 @@ ShellRoot {
     readonly property var rows: [
         {
             key: "sys",
-            label: "SYSTÈMES"
+            label: "SYSTEMS"
         },
         {
             key: "bat",
-            label: "BATTERIE"
+            label: "BATTERY"
         },
         {
             key: "disk",
-            label: "DISQUE"
+            label: "DISK"
         },
         {
             key: "meteo",
-            label: "MÉTÉO"
+            label: "WEATHER"
         },
         {
             key: "maj",
-            label: "MISES À JOUR"
+            label: "UPDATES"
         },
         {
             key: "music",
-            label: "MUSIQUE"
+            label: "MUSIC"
         }
     ]
     function rowValue(key) {
@@ -119,7 +119,7 @@ ShellRoot {
                 value: (player.trackTitle || "").toUpperCase() + (player.trackArtist ? " · " + player.trackArtist.toUpperCase() : ""),
                 level: "ok"
             } : {
-                value: "EN ATTENTE",
+                value: "STANDBY",
                 level: "ok"
             };
         return values[key] || null;
@@ -131,7 +131,7 @@ ShellRoot {
     }
     readonly property string greeting: {
         const h = new Date().getHours();
-        return h < 5 ? "BONNE NUIT, PILOTE." : h < 12 ? "BONJOUR, PILOTE." : h < 18 ? "BON APRÈS-MIDI, PILOTE." : "BONSOIR, PILOTE.";
+        return h < 5 ? "LATE SHIFT, PILOT." : h < 12 ? "GOOD MORNING, PILOT." : h < 18 ? "GOOD AFTERNOON, PILOT." : "GOOD EVENING, PILOT.";
     }
 
     // ---------- Déroulé ----------
@@ -172,13 +172,13 @@ ShellRoot {
         }
     }
     function reportText() {
-        const parts = ["Rapport."];
+        const parts = ["Status report."];
         for (const k of ["bat", "meteo", "maj", "disk"])
             if (values[k] && values[k].say)
                 parts.push(values[k].say);
         if (player && player.trackTitle)
-            parts.push("En écoute : " + player.trackTitle + (player.trackArtist ? ", de " + player.trackArtist : "") + ".");
-        parts.push("Bon vol.");
+            parts.push("Now playing: " + player.trackTitle + (player.trackArtist ? ", by " + player.trackArtist : "") + ".");
+        parts.push("Good hunting.");
         return parts.join(" ");
     }
     function reportClips() {
@@ -340,7 +340,7 @@ ShellRoot {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 34
-                text: "▲  ACCÈS RESTREINT // SESSION OUVERTE  ▲"
+                text: "▲  RESTRICTED ACCESS // SESSION OPEN  ▲"
                 color: root.accent
                 opacity: 0.75
                 font.family: root.mono
@@ -351,7 +351,7 @@ ShellRoot {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 34
-                text: root.allShown && root.dataDone ? "PRÊT AU DÉCOLLAGE · CLIC POUR FERMER" : "ACQUISITION DES RELEVÉS…"
+                text: root.allShown && root.dataDone ? "CLEARED FOR TAKEOFF · CLICK TO DISMISS" : "ACQUIRING TELEMETRY…"
                 color: root.cream
                 opacity: 0.5
                 font.family: root.mono
@@ -410,7 +410,7 @@ ShellRoot {
                         width: parent.width
                         Text {
                             width: parent.width / 2
-                            text: "BRIEFING DE MISSION"
+                            text: "MISSION BRIEFING"
                             color: root.accent
                             font.family: root.mono
                             font.pixelSize: 12
@@ -419,7 +419,7 @@ ShellRoot {
                         Text {
                             width: parent.width / 2
                             horizontalAlignment: Text.AlignRight
-                            text: Qt.locale("fr_FR").toString(new Date(), "ddd d MMM").toUpperCase().replace(/\./g, "") + " · " + Qt.formatTime(new Date(), "HH:mm")
+                            text: Qt.locale("en_US").toString(new Date(), "ddd d MMM").toUpperCase().replace(/\./g, "") + " · " + Qt.formatTime(new Date(), "HH:mm")
                             color: root.cream
                             opacity: 0.6
                             font.family: root.mono
