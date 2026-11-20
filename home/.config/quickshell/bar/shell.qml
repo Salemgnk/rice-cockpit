@@ -282,6 +282,10 @@ ShellRoot {
             root.popup = "";
         }
         // Mode combat : bascule. minutes = durée (0 = durée par défaut).
+        // Rejoue la carte du morceau en cours (pour la voir sans changer de morceau).
+        function track(): void {
+            trackCardAnim.restart();
+        }
         function combat(minutes: int): string {
             if (root.combatOn)
                 root.endCombat(false);
@@ -844,7 +848,7 @@ ShellRoot {
     // ---------- Sons d'interface ----------
     // Petits bips de tableau de bord, fabriqués par sons_ui.py. Retirer un nom de la liste
     // coupe ce son ; vider la liste les coupe tous.
-    readonly property var uiSounds: ["notif", "secteur", "alerte", "combat", "verrou", "lanceur"]
+    readonly property var uiSounds: ["notif", "secteur", "alerte", "combat", "verrou", "lanceur", "piste"]
     readonly property real uiSoundVolume: 0.6
     // Ta voix après certains bips (fichiers dans voix/) : « Target acquired » au verrouillage,
     // « Welcome back, pilot » au déverrouillage, « Weapons hot » / « Mission complete » en combat.
@@ -1269,6 +1273,212 @@ ShellRoot {
             });
         }
         return cells;
+    }
+
+    // ---------- « TRACK ACQUIRED » : carte du nouveau morceau ----------
+    // Sous la pastille du morceau, quelques secondes : la carte glisse depuis la barre, des
+    // équerres se resserrent sur la pochette comme un verrouillage de cible, puis elle repart.
+    // Rien en mode combat, ni au démarrage, ni quand on fait défiler les morceaux.
+    readonly property bool trackCard: true
+    readonly property string trackKey: player ? (player.trackTitle || "") + "\n" + (player.trackArtist || "") : ""
+    onTrackKeyChanged: {
+        trackCardDelay.stop();
+        if (trackCard && player && (player.trackTitle || "") !== "")
+            trackCardDelay.restart();
+    }
+    Timer {
+        id: trackCardDelay
+        interval: 2000          // le morceau doit tenir deux secondes
+        onTriggered: {
+            if (root.soundArmed && !root.combatOn && root.player && root.player.isPlaying)
+                trackCardAnim.restart();
+        }
+    }
+    property real cardSlide: 0      // 0 = rentrée dans la barre, 1 = sortie
+    property real cardLock: 0       // 0 = équerres écartées, 1 = verrouillées
+    property real cardText: 0
+    property bool cardShown: false
+    SequentialAnimation {
+        id: trackCardAnim
+        ScriptAction {
+            script: {
+                root.cardSlide = 0;
+                root.cardLock = 0;
+                root.cardText = 0;
+                root.cardShown = true;
+            }
+        }
+        NumberAnimation {
+            target: root
+            property: "cardSlide"
+            to: 1
+            duration: 260
+            easing.type: Easing.OutCubic
+        }
+        ScriptAction {
+            script: root.sfx("piste", "acquis")
+        }
+        NumberAnimation {
+            target: root
+            property: "cardLock"
+            to: 1
+            duration: 420
+            easing.type: Easing.OutBack
+        }
+        NumberAnimation {
+            target: root
+            property: "cardText"
+            to: 1
+            duration: 300
+        }
+        PauseAnimation {
+            duration: 3200
+        }
+        NumberAnimation {
+            target: root
+            property: "cardSlide"
+            to: 0
+            duration: 280
+            easing.type: Easing.InCubic
+        }
+        ScriptAction {
+            script: root.cardShown = false
+        }
+    }
+    PanelWindow {
+        id: trackWin
+        visible: root.cardShown
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "pochette-track"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        exclusionMode: ExclusionMode.Normal
+        exclusiveZone: 0
+        color: "transparent"
+        anchors {
+            top: true
+            right: true
+        }
+        // Les bulles de notification occupent le coin droit : la carte se range à leur gauche.
+        margins {
+            top: 6
+            right: root.popups.length > 0 ? 400 : 84
+        }
+        implicitWidth: 360
+        implicitHeight: 112
+        mask: Region {}         // laisse passer les clics
+
+        Item {
+            id: trackCardItem
+            width: parent.width
+            height: parent.height
+            clip: true
+
+            Item {
+                width: parent.width
+                height: parent.height
+                y: -height * (1 - root.cardSlide)
+                opacity: root.cardSlide
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: Qt.rgba(0.082, 0.071, 0.106, 0.94)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 0.97, 0.94, 0.1)
+                }
+                // Trait d'accent en haut, raccord avec la barre.
+                Rectangle {
+                    width: parent.width
+                    height: 2
+                    color: root.accent
+                }
+
+                // Pochette et viseur
+                Item {
+                    id: coverBox
+                    x: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 76
+                    height: 76
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        source: root.artUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 160
+                        sourceSize.height: 160
+                    }
+                    Repeater {
+                        model: 4
+                        Item {
+                            required property int index
+                            readonly property bool atRight: index % 2 === 1
+                            readonly property bool atBottom: index >= 2
+                            readonly property real spread: 18 * (1 - root.cardLock)
+                            width: 14
+                            height: 14
+                            x: (atRight ? coverBox.width - width + spread : -spread)
+                            y: (atBottom ? coverBox.height - height + spread : -spread)
+                            opacity: 0.4 + 0.6 * root.cardLock
+                            Rectangle {
+                                x: parent.atRight ? parent.width - width : 0
+                                y: parent.atBottom ? parent.height - height : 0
+                                width: parent.width
+                                height: 2
+                                color: root.accent
+                            }
+                            Rectangle {
+                                x: parent.atRight ? parent.width - width : 0
+                                y: parent.atBottom ? parent.height - height : 0
+                                width: 2
+                                height: parent.height
+                                color: root.accent
+                            }
+                        }
+                    }
+                }
+
+                Column {
+                    x: coverBox.x + coverBox.width + 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - x - 16
+                    spacing: 4
+                    Text {
+                        text: root.cardLock < 1 ? "TRACKING…" : "TRACK ACQUIRED"
+                        color: root.accent
+                        font.family: root.sans
+                        font.pixelSize: 10
+                        font.weight: Font.Bold
+                        font.letterSpacing: 2
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.player ? (root.player.trackTitle || "") : ""
+                        color: root.cream
+                        opacity: root.cardText
+                        elide: Text.ElideRight
+                        font.family: root.serif
+                        font.italic: true
+                        font.pixelSize: 20
+                        font.variableAxes: ({
+                                "wght": 560,
+                                "opsz": 36,
+                                "SOFT": 60
+                            })
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.player ? ((root.player.trackArtist || "") + (root.player.trackAlbum ? "  ·  " + root.player.trackAlbum : "")).toUpperCase() : ""
+                        color: root.cream
+                        opacity: 0.55 * root.cardText
+                        elide: Text.ElideRight
+                        font.family: root.sans
+                        font.pixelSize: 10
+                        font.letterSpacing: 1.4
+                    }
+                }
+            }
+        }
     }
 
     // ---------- Barre ----------

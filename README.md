@@ -19,6 +19,7 @@ Palette de base : encre `#15121b`, crème `#fff8ef`, abricot `#f0b98d`. Équerre
 | Écran de connexion | `.local/share/rice/sddm-cockpit` | Jumeau du verrouillage pour SDDM. Installé par `installer-sddm.sh` (sudo). |
 | Écran de chargement | `.local/share/plasma/look-and-feel/local.cockpit.splash` | Étapes du démarrage de la session. |
 | Sélecteur de fenêtres | `.local/share/kwin/tabbox/cockpit` | `Alt+Tab` : miniatures dans un cadre à équerres, accent du morceau. Tourne dans KWin. |
+| Carte « TRACK ACQUIRED » | `.config/quickshell/bar/shell.qml` | À chaque nouveau morceau (tenu 2 s), une carte glisse sous la barre : équerres qui se verrouillent sur la pochette, titre et artiste. Rejouer : `quickshell ipc -c bar call bar track`. |
 | Sons d'interface | `.config/quickshell/bar/sons_ui.py` | Petits bips joués par la barre : notification, chargeur branché ou débranché, batterie faible, verrouillage, mode combat, lanceur. Liste `uiSounds` en tête de la barre pour en couper. |
 | Briefing de mission | `.config/quickshell/briefing` | À l'ouverture de session : salut, batterie, disque, météo (wttr.in, d'après l'adresse IP), mises à jour, musique. Se ferme seul ou d'un clic. À la main : `quickshell -c briefing`. |
 | Couleurs Plasma | `.local/share/color-schemes/Encre.colors` | Jeu de couleurs « Encre ». |

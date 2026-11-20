@@ -33,6 +33,8 @@ SOUNDS = {
     "verrou": [(330, 220, 0.14, 0.6)],
     # déverrouillage : deux notes claires
     "deverrou": [(880, 880, 0.05, 0.45), (0, 0, 0.025, 0), (1760, 1760, 0.08, 0.45)],
+    # morceau verrouillé : deux bips de recherche puis la note de verrouillage
+    "acquis": [(1760, 1760, 0.035, 0.35), (0, 0, 0.05, 0), (1760, 1760, 0.035, 0.35), (0, 0, 0.05, 0), (2350, 2350, 0.14, 0.4)],
     # lanceur : simple tic
     "lanceur": [(2200, 2200, 0.016, 0.35)],
 }
