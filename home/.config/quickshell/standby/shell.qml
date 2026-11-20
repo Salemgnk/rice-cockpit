@@ -15,7 +15,7 @@ ShellRoot {
     id: root
 
     // --- Réglages ---
-    readonly property int idleSeconds: 300          // minutes * 60 avant la veille (300 = 5 min)
+    readonly property int idleSeconds: 300        // minutes * 60 avant la veille (300 = 5 min)
     readonly property real backgroundDim: 0.82      // assombrissement du fond (0 à 1)
     readonly property url photo: "file://" + Quickshell.env("HOME") + "/Pictures/wallpaper-encre/143099.jpg"
 
@@ -44,12 +44,29 @@ ShellRoot {
     }
 
     // --- Inactivité ---
+    // On n'écoute pas les inhibitions d'inactivité : beaucoup de lecteurs audio en posent une,
+    // ce qui empêcherait la veille dès qu'on écoute de la musique. On garde quand même la veille
+    // à l'écart des vidéos et du pilote automatique : eux posent une inhibition d'ÉNERGIE
+    // (PowerManagement), qu'on vérifie avant d'afficher.
     property bool idle: false
     IdleMonitor {
+        id: idleMon
         enabled: true
         timeout: root.idleSeconds
-        respectInhibitors: true   // pas de veille pendant une vidéo ou le pilote automatique
-        onIsIdleChanged: root.idle = isIdle
+        respectInhibitors: false
+        onIsIdleChanged: {
+            if (isIdle)
+                inhibitQuery.running = true;   // on décide après avoir lu l'inhibition d'énergie
+            else
+                root.idle = false;
+        }
+    }
+    Process {
+        id: inhibitQuery
+        command: ["qdbus6", "org.freedesktop.PowerManagement", "/org/freedesktop/PowerManagement/Inhibit", "org.freedesktop.PowerManagement.Inhibit.HasInhibit"]
+        stdout: StdioCollector {
+            onStreamFinished: root.idle = idleMon.isIdle && text.trim() !== "true"
+        }
     }
 
     // --- Morceau en cours ---
