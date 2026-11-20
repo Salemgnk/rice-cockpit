@@ -1,0 +1,10 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [{ "Name": "rice-cockpit" }],
+        "Description": "Sélecteur de fenêtres du rice cockpit : miniatures, équerres de viseur, accent du morceau en cours",
+        "Id": "cockpit",
+        "License": "GPL",
+        "Name": "Cockpit"
+    }
+}

@@ -826,6 +826,39 @@ ShellRoot {
         }
     }
 
+    // ---------- Fenêtre active ----------
+    // Les fenêtres n'ont plus de barre de titre : c'est la barre qui affiche la fenêtre active.
+    // KWin ne la donne à personne sous Wayland ; window_watch.py la lui demande.
+    readonly property bool showWindowTitle: true
+    property string windowTitle: ""
+    property string windowApp: ""
+    Process {
+        id: windowWatch
+        command: ["python3", Quickshell.shellDir + "/window_watch.py"]
+        running: root.showWindowTitle
+        stdout: SplitParser {
+            onRead: line => {
+                try {
+                    const w = JSON.parse(line);
+                    root.windowTitle = w.title || "";
+                    root.windowApp = w.app || "";
+                } catch (e) {}
+            }
+        }
+        // Relancé s'il s'arrête (KWin redémarré, par exemple).
+        onExited: windowWatchRestart.restart()
+    }
+    Timer {
+        id: windowWatchRestart
+        interval: 3000
+        onTriggered: windowWatch.running = root.showWindowTitle
+    }
+    // Nom court de l'application : « google-chrome » devient « CHROME », « org.kde.dolphin » « DOLPHIN ».
+    function appLabel(app) {
+        let a = (app || "").split(".").pop().replace(/^google-/, "").replace(/-bin$/, "");
+        return a.toUpperCase();
+    }
+
     // ---------- Relevés repliés ----------
     function shows(name) {
         return !usage.folded || !foldable.includes(name);
@@ -1194,6 +1227,7 @@ ShellRoot {
 
             // ===== Gauche : bureaux, le bureau courant entre crochets =====
             Row {
+                id: leftGroup
                 anchors.left: parent.left
                 anchors.leftMargin: 50
                 anchors.verticalCenter: parent.verticalCenter
@@ -1265,6 +1299,39 @@ ShellRoot {
                             onClicked: root.goToDesktop(parent.index + 1)
                         }
                     }
+                }
+            }
+
+            // ===== Fenêtre active, entre les bureaux et l'horloge =====
+            Row {
+                id: windowLine
+                visible: root.showWindowTitle && root.windowTitle !== "" && room >= 60
+                anchors.left: leftGroup.right
+                anchors.leftMargin: 18
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                // Jamais sur l'horloge : la place s'arrête 18 px avant elle.
+                readonly property real room: clockButton.x - 18 - x
+                Text {
+                    id: windowAppText
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.appLabel(root.windowApp)
+                    visible: text !== ""
+                    color: root.accent
+                    opacity: 0.85
+                    font.family: root.sans
+                    font.pixelSize: 10
+                    font.letterSpacing: 1.4
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, Math.min(implicitWidth, windowLine.room - (windowAppText.visible ? windowAppText.width + windowLine.spacing : 0)))
+                    text: root.windowTitle
+                    color: root.cream
+                    opacity: 0.7
+                    font.family: root.sans
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
                 }
             }
 

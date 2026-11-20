@@ -28,6 +28,8 @@ r InactiveOutlineUseCustom true; r InactiveOutlineUsePalette false; r InactiveOu
 r SecondOutlineThickness 0; r InactiveSecondOutlineThickness 0
 r OuterOutlineThickness 0; r InactiveOuterOutlineThickness 0
 kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
+# Sélecteur de fenêtres (Alt+Tab) cockpit, dans .local/share/kwin/tabbox/cockpit
+kwriteconfig6 --file kwinrc --group TabBox --key LayoutName cockpit
 
 # --- Dialogue de fichiers : chemin cliquable et dossiers dépliables ---
 kwriteconfig6 --file kdeglobals --group 'KFileDialog Settings' --key 'Breadcrumb Navigation' true

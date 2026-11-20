@@ -20,3 +20,4 @@
 .config/kitty/session_saver.py
 .local/bin/kitty-reprise
 .local/share/applications/kitty.desktop
+.local/share/kwin/tabbox/cockpit

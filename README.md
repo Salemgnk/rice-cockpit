@@ -13,11 +13,12 @@ Palette de base : encre `#15121b`, crème `#fff8ef`, abricot `#f0b98d`. Équerre
 
 | Pièce | Où | Rôle |
 |---|---|---|
-| Barre du haut | `.config/quickshell/bar` | Bureaux, horloge, relevés (notifications, réseau, Bluetooth, son, batterie), musique, alimentation. Elle remplace aussi le service de notifications de Plasma et contient le lanceur d'applications. |
+| Barre du haut | `.config/quickshell/bar` | Bureaux, fenêtre active (suivie par `window_watch.py`, un petit script KWin), horloge, relevés (notifications, réseau, Bluetooth, son, batterie), musique, alimentation. Elle remplace aussi le service de notifications de Plasma et contient le lanceur d'applications. |
 | Boîte à paroles | `.config/quickshell/lyrics` | Paroles synchronisées de Spotify (LRCLIB), déplaçable, laisse passer les clics. Réglages dans `Config.qml`. |
 | Écran de verrouillage | `.local/share/rice/lockscreen` | Horloge géante dans un viseur, invite de mot de passe façon terminal. Installé par `sync-shell.sh`. |
 | Écran de connexion | `.local/share/rice/sddm-cockpit` | Jumeau du verrouillage pour SDDM. Installé par `installer-sddm.sh` (sudo). |
 | Écran de chargement | `.local/share/plasma/look-and-feel/local.cockpit.splash` | Étapes du démarrage de la session. |
+| Sélecteur de fenêtres | `.local/share/kwin/tabbox/cockpit` | `Alt+Tab` : miniatures dans un cadre à équerres, accent du morceau. Tourne dans KWin. |
 | Couleurs Plasma | `.local/share/color-schemes/Encre.colors` | Jeu de couleurs « Encre ». |
 | Accent | `.local/share/rice/accent.py`, `apply-accent.py` | Tire une couleur de la pochette et l'applique à Plasma, Kitty et cava. |
 | Fonds d'écran | `.local/share/rice/encre-wallpaper.py` | Repeint un dossier d'images aux tons Encre. Les images ne sont pas dans le dépôt. |
@@ -65,6 +66,7 @@ Ces réglages ont été faits à la main et dépendent de la machine :
 | Voir pourquoi | `quickshell log -c bar` ou `quickshell log -c lyrics` |
 | Écran de verrouillage bloqué | `Ctrl+Alt+F3`, connexion en console, `loginctl unlock-session` |
 | Retirer l'écran de verrouillage | `~/.local/share/rice/sync-shell.sh --remove` |
+| `Alt+Tab` n'affiche plus rien | `kwriteconfig6 --file kwinrc --group TabBox --key LayoutName --delete` puis `qdbus6 org.kde.KWin /KWin reconfigure` |
 | Retirer l'écran de connexion | `sudo rm /etc/sddm.conf.d/zz-cockpit.conf` |
 | Bureau étrange après une mise à jour de Plasma | même commande que pour retirer l'écran de verrouillage : c'est le premier suspect |
 | Les touches de volume n'agissent pas sur la musique | vérifier dans Spotify que la lecture se fait sur « Cet ordinateur » et non sur un autre appareil |
