@@ -56,7 +56,7 @@ ShellRoot {
         respectInhibitors: false
         onIsIdleChanged: {
             if (isIdle)
-                inhibitQuery.running = true;   // on décide après avoir lu l'inhibition d'énergie
+                inhibitQuery.running = true;
             else
                 root.idle = false;
         }
@@ -100,7 +100,7 @@ ShellRoot {
         WlrLayershell.keyboardFocus: root.idle ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
-        visible: stage.opacity > 0
+        visible: root.idle || stage.opacity > 0.01
         anchors {
             top: true
             bottom: true
