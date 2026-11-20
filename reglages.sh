@@ -54,7 +54,7 @@ kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group o
 # --- Écran de verrouillage, services, fenêtres ---
 "$HOME/.local/share/rice/sync-shell.sh"
 systemctl --user daemon-reload
-systemctl --user enable --now pochette-bar.service pochette-lyrics.service
+systemctl --user enable --now pochette-bar.service pochette-lyrics.service pochette-standby.service
 qdbus6 org.kde.KWin /KWin reconfigure || true
 
 cat <<'FIN'

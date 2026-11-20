@@ -25,3 +25,5 @@
 .config/autostart/pochette-briefing.desktop
 .local/share/applications/pochette-briefing.desktop
 .local/share/applications/pochette-combat.desktop
+.config/quickshell/standby
+.config/systemd/user/pochette-standby.service

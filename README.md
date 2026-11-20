@@ -17,6 +17,7 @@ Palette de base : encre `#15121b`, crème `#fff8ef`, abricot `#f0b98d`. Équerre
 | Boîte à paroles | `.config/quickshell/lyrics` | Paroles synchronisées de Spotify (LRCLIB), déplaçable, laisse passer les clics. Réglages dans `Config.qml`. |
 | Écran de verrouillage | `.local/share/rice/lockscreen` | Horloge géante dans un viseur, invite de mot de passe façon terminal, paroles du morceau, alerte d'intrusion après trois refus (`Intrusion.qml` : voile rouge, sirène, « Intruder alert »). Installé par `sync-shell.sh`. |
 | Écran de connexion | `.local/share/rice/sddm-cockpit` | Jumeau du verrouillage pour SDDM. Installé par `installer-sddm.sh` (sudo). |
+| Écran de veille | `.config/quickshell/standby` | Après 5 min d'inactivité : balayage radar, horloge géante, pochette. Disparaît au moindre mouvement ; pas pendant une vidéo ni le pilote automatique. Service `pochette-standby`. |
 | Écran de chargement | `.local/share/plasma/look-and-feel/local.cockpit.splash` | Étapes du démarrage de la session. |
 | Sélecteur de fenêtres | `.local/share/kwin/tabbox/cockpit` | `Alt+Tab` : miniatures dans un cadre à équerres, accent du morceau. Tourne dans KWin. |
 | Pilote automatique | `.config/quickshell/bar` | Bascule `AUTO` dans la barre : empêche l'écran de s'éteindre et la veille (`kde-inhibit`). Repart désactivé à chaque session. |
