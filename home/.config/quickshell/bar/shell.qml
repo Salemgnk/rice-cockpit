@@ -773,6 +773,7 @@ ShellRoot {
     }
     onResultsChanged: selected = 0
     function openLauncher() {
+        sfx("lanceur");
         query = "";
         selected = 0;
         popupCenter = win.width / 2;
@@ -840,6 +841,58 @@ ShellRoot {
         }
     }
 
+    // ---------- Sons d'interface ----------
+    // Petits bips de tableau de bord, fabriqués par sons_ui.py. Retirer un nom de la liste
+    // coupe ce son ; vider la liste les coupe tous.
+    readonly property var uiSounds: ["notif", "secteur", "alerte", "combat", "verrou", "lanceur"]
+    readonly property real uiSoundVolume: 0.6
+    readonly property string uiSoundDir: Quickshell.env("HOME") + "/.cache/pochette/sons-ui"
+    property bool uiSoundsReady: false
+    Process {
+        running: true
+        command: ["python3", Quickshell.shellDir + "/sons_ui.py", root.uiSoundDir]
+        onExited: root.uiSoundsReady = true
+    }
+    // event : nom de la liste uiSounds ; file : fichier dans uiSoundDir (sans .wav).
+    function sfx(event, file) {
+        if (uiSoundsReady && uiSounds.includes(event))
+            Quickshell.execDetached(["pw-play", "--volume", String(uiSoundVolume), uiSoundDir + "/" + (file || event) + ".wav"]);
+    }
+    // Pas de son pour l'état trouvé au démarrage de la barre, seulement pour les changements.
+    property bool soundArmed: false
+    Timer {
+        interval: 4000
+        running: true
+        onTriggered: root.soundArmed = true
+    }
+    readonly property bool onAC: !UPower.onBattery
+    onOnACChanged: if (soundArmed) sfx("secteur", onAC ? "secteur-on" : "secteur-off")
+    property bool lowWarned: false
+    onBatteryPctChanged: {
+        if (onAC || batteryPct > 20)
+            lowWarned = false;
+        else if (batteryPct <= 15 && !lowWarned && soundArmed) {
+            lowWarned = true;
+            sfx("alerte");
+        }
+    }
+    // Verrouillage et déverrouillage de la session.
+    property bool screenSaverSignal: false
+    Process {
+        command: ["dbus-monitor", "--session", "type='signal',interface='org.freedesktop.ScreenSaver',member='ActiveChanged'"]
+        running: true
+        stdout: SplitParser {
+            onRead: line => {
+                if (line.includes("member=ActiveChanged")) {
+                    root.screenSaverSignal = true;
+                } else if (root.screenSaverSignal && line.includes("boolean")) {
+                    root.screenSaverSignal = false;
+                    root.sfx("verrou", line.includes("true") ? "verrou" : "deverrou");
+                }
+            }
+        }
+    }
+
     // ---------- Mode combat ----------
     // Concentration : notifications coupées, boîte à paroles masquée, accent rouge partout,
     // compte à rebours à côté de l'horloge. Meta+C (enregistré par window_watch.py) ou
@@ -871,6 +924,7 @@ ShellRoot {
         nowMs = Date.now();
         usageFile.writeAdapter();
         systemColor(combatColor);
+        sfx("combat", "combat-on");
     }
     function endCombat(finished) {
         if (usage.combatEnd === 0)
@@ -882,6 +936,7 @@ ShellRoot {
             Quickshell.execDetached(["quickshell", "ipc", "-c", "lyrics", "call", "lyrics", "reveal"]);
         usageFile.writeAdapter();
         systemColor(musicAccent);
+        sfx("combat", "combat-off");
         if (finished)
             Quickshell.execDetached(["notify-send", "-a", "Cockpit", "-i", "dialog-information", "MISSION TERMINÉE", "Fin du mode combat. Repos, pilote."]);
     }
@@ -989,8 +1044,13 @@ ShellRoot {
         onNotification: n => {
             n.tracked = true;
             n.closed.connect(() => root.hidePopup(n));
-            if (!root.doNotDisturb || n.urgency === NotificationUrgency.Critical)
+            if (!root.doNotDisturb || n.urgency === NotificationUrgency.Critical) {
                 root.popups = [n].concat(root.popups).slice(0, 4);
+                if (n.urgency === NotificationUrgency.Critical)
+                    root.sfx("alerte");
+                else
+                    root.sfx("notif");
+            }
         }
     }
     function hidePopup(n) {
