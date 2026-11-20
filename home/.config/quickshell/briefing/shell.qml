@@ -22,7 +22,7 @@ ShellRoot {
     readonly property int maxDuration: 32000     // ms au plus, même si le réseau traîne
     // Rapport parlé avec ta voix (ElevenLabs, via speak.py) après le salut. Il demande la clé
     // dans ~/.config/pochette-secrets/elevenlabs.key ; sans elle, le briefing reste silencieux.
-    readonly property bool spokenReport: true
+    readonly property bool spokenReport: false   // coupé : chaque rapport coûte des crédits
     readonly property url photo: "file://" + Quickshell.env("HOME") + "/Pictures/wallpaper-encre/143099.jpg"
 
     readonly property color ink: "#15121b"
