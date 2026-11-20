@@ -80,6 +80,7 @@ Item {
         notice = "";
     }
     property bool noPassword: false     // session déverrouillable sans mot de passe
+    property int failures: 0            // mots de passe refusés de suite (alerte d'intrusion)
     property date now: new Date()
     property int lockedFor: 0           // secondes depuis le verrouillage
 
@@ -160,6 +161,7 @@ Item {
         function onFailed(kind) {
             if (kind != 0)      // lecteur d'empreinte et autres méthodes sans saisie
                 return;
+            ui.failures += 1;   // pour l'alerte d'intrusion
             watchdog.stop();
             resend.stop();
             ui.queued = false;
@@ -755,6 +757,24 @@ Item {
         if (ui.phase === "busy")
             ui.reset(false);
     }
+    // ---------- Alerte d'intrusion, par-dessus tout ----------
+    // Chargée à part, comme les paroles : une erreur dans Intrusion.qml (ou un module audio
+    // absent) la désactive simplement, sans toucher à la saisie du mot de passe.
+    Loader {
+        anchors.fill: parent
+        z: 50
+        source: "Intrusion.qml"
+        onLoaded: {
+            item.u = Qt.binding(() => ui.u);
+            item.mono = Qt.binding(() => ui.mono);
+            item.failures = Qt.binding(() => ui.failures);
+        }
+        onStatusChanged: {
+            if (status === Loader.Error)
+                console.warn("verrouillage : Intrusion.qml n'a pas pu être chargé, l'écran s'en passe");
+        }
+    }
+
     // Entrée valide aussi quand la session n'a pas de mot de passe.
     Keys.onReturnPressed: ui.submit()
     Keys.onEnterPressed: ui.submit()
