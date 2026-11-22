@@ -29,7 +29,8 @@ Item {
     // réveil, ce que le système compte comme un mot de passe faux (trois de suite = compte bloqué dix minutes).
     property bool engaged: false        // une vérification a été ouverte pour cette saisie
     property bool prompted: false       // KDE attend le mot de passe
-    property bool queued: false         // mot de passe validé avant que KDE ne soit prêt
+    property bool queued: false         // (inutilisé désormais)
+    property bool pending: false        // on a validé, on attend que KDE demande le mot de passe
     property double tick: Date.now()
     // Ce que le système dit pendant la vérification (compte bloqué après trop d'échecs, etc.)
     property bool blocked: false
@@ -96,41 +97,32 @@ Item {
             return;
         phase = "busy";
         lost = false;
-        resent = false;
         if (prompted) {
             send();
-        } else {                // KDE n'attend rien (réveil, premier essai très rapide) : on ouvre, puis on répond
-            queued = true;
+        } else {                // KDE n'attend pas encore : on ouvre la vérification, et on ne répondra
+            pending = true;     // QUE lorsqu'il demandera le mot de passe (onPromptForSecretChanged).
             authenticator.startAuthenticating();
-            resend.restart();
         }
     }
     function send() {
-        queued = false;
-        prompted = false;
-        resend.stop();
+        pending = false;
+        prompted = false;      // la question est consommée : on ne répondra pas deux fois
         authenticator.respond(input.text);
-        watchdog.restart();
+        watchdog.restart();    // seulement pour débloquer l'affichage, jamais pour renvoyer
     }
-    // Première frappe ou premier clic : on ouvre la vérification.
-    function engage() {
-        if (engaged || phase !== "idle")
-            return;
-        engaged = true;
-        authenticator.startAuthenticating();
-    }
+    // On n'ouvre plus la vérification à l'avance : laissée en attente pendant la veille, KDE
+    // l'interrompt au réveil et le système la compte comme un mot de passe faux. On ouvre
+    // seulement au moment de valider.
+    function engage() {}
     // Revient à la saisie, quoi qu'il arrive : on ne reste jamais coincé sur « VÉRIFICATION… ».
     function reset(wasLost) {
         watchdog.stop();
-        resend.stop();
         input.text = "";
         lost = wasLost;
-        queued = false;
+        pending = false;
         prompted = false;
         phase = "idle";
-        engaged = true;
-        authenticator.startAuthenticating();
-        wake();
+        wake();                // on ne rouvre pas : la prochaine saisie ouvrira la vérification
     }
     function wake() {
         if (Window.window)
@@ -147,9 +139,11 @@ Item {
             ui.lockedFor += 1;
             // Saut d'horloge = sortie de veille : KDE a pu interrompre la vérification, on ne suppose plus rien.
             const t = Date.now();
-            if (t - ui.tick > 5000 && ui.phase === "idle") {
+            if (t - ui.tick > 5000) {
+                // Sortie de veille : KDE a interrompu toute vérification en cours.
                 ui.prompted = false;
-                ui.engaged = false;
+                if (ui.phase === "busy")
+                    ui.reset(false);
             }
             ui.tick = t;
         }
@@ -161,18 +155,22 @@ Item {
         function onFailed(kind) {
             if (kind != 0)      // lecteur d'empreinte et autres méthodes sans saisie
                 return;
-            ui.failures += 1;   // pour l'alerte d'intrusion
             watchdog.stop();
-            resend.stop();
-            ui.queued = false;
             ui.prompted = false;
+            // Un échec qui n'est pas la réponse à une saisie (veille interrompue, etc.) :
+            // on l'ignore, on ne l'affiche pas comme « ACCÈS REFUSÉ » et on ne le compte pas.
+            if (ui.phase !== "busy") {
+                ui.pending = false;
+                return;
+            }
+            ui.pending = false;
+            ui.failures += 1;   // pour l'alerte d'intrusion : seulement de vrais refus
             ui.phase = "denied";
             shake.start();
             retry.restart();
         }
         function onSucceeded() {
             watchdog.stop();
-            resend.stop();
             if (authenticator.hadPrompt)
                 Qt.quit();
             else
@@ -186,7 +184,7 @@ Item {
         }
         function onPromptForSecretChanged() {
             ui.prompted = true;
-            if (ui.phase === "busy" && ui.queued)
+            if (ui.phase === "busy" && ui.pending)
                 ui.send();
             ui.wake();
         }
@@ -194,30 +192,13 @@ Item {
     // Garde-fou : après une sortie de veille, il arrive que KDE n'attende plus de réponse et que le mot de passe
     // parte dans le vide (ni succès ni refus). Sans réponse au bout de 5 s, on relance la vérification et on
     // renvoie le mot de passe une fois ; si rien ne revient encore, on rend la main pour une nouvelle saisie.
+    // Si aucune réponse (ni succès ni refus) n'arrive, on rend la main pour une nouvelle saisie.
+    // On ne renvoie JAMAIS le mot de passe tout seul : c'est ce renvoi à l'aveugle qui faisait
+    // compter de faux échecs et bloquait le compte dix minutes.
     Timer {
         id: watchdog
-        interval: 5000
-        onTriggered: {
-            if (ui.phase !== "busy")
-                return;
-            if (ui.resent) {
-                ui.reset(true);
-                return;
-            }
-            ui.resent = true;
-            ui.queued = true;
-            authenticator.startAuthenticating();
-            resend.restart();
-        }
-    }
-    Timer {
-        id: resend
-        interval: 1200          // le temps que KDE repose sa question
-        onTriggered: {
-            if (ui.phase !== "busy")
-                return;
-            ui.send();          // pas de nouvelle question : celle d'avant est sans doute encore ouverte
-        }
+        interval: 10000
+        onTriggered: if (ui.phase === "busy") ui.reset(true)
     }
     // KDE impose un délai après un échec ; on relance ensuite une nouvelle tentative.
     Timer {
@@ -226,9 +207,7 @@ Item {
         onTriggered: {
             input.text = "";
             ui.phase = "idle";
-            ui.engaged = true;
-            ui.forget();        // le système redira ce qu'il a à dire à la nouvelle vérification
-            authenticator.startAuthenticating();
+            ui.forget();        // la prochaine saisie ouvrira une nouvelle vérification
             ui.wake();
         }
     }
